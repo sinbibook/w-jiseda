@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.68.0",
-    "generatedAt": "2026-12-10T05:38:47.102125906Z",
+    "version": "1.69.0",
+    "generatedAt": "2026-12-10T05:41:14.795818038Z",
     "templateType": "full_banner_slider_group",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -9,6 +9,7 @@
   "property": {
     "id": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "name": "속초 W너와지세다 스파 풀빌라",
+    "nameEn": "Sokcho  W&Jiseda Spa PoolVilla",
     "description": "속초 푸른바다를 보며 스파, 풀빌라를 즐길 수 있는 지세다입니다. 사랑하는 사람들과 반려견과 함께 하루를 보내세요",
     "subtitle": "속초 푸른바다 앞",
     "address": "강원특별자치도 속초시 영랑해안길 181 (영랑동) 지세다",
@@ -23,6 +24,12 @@
     "reservationGuide": "※ 전객실 호텔식 침구류 제공 / 전객실 금연\n※ 반려견 동반: A동 불가, B동만 가능 (실내외 풀빌라 입수는 전객실 불가)\n※ 비대면 입실-추가요금(인원추가,반려견 동반,바베큐,미온수 등)은 입실 전 사전결제 안내\n※ 튀김,생선류 조리 및 개인 취사도구 반입 금지\n※ 기준인원 초과 시 별도 비용 발생하며, 인원 추가시 사전 연락 필수 \n※ 최대인원을 초과 입실 및 방문객(잠깐 들르는 인원 포함) 출입 불가\n※ 외부인,애견동반불가 객실의 동반 적발 시 1인당 3만원 즉시 부과, 미이행 시 강제퇴실(환불불가)\n※ 인원 확인은 CCTV 및 현장 점검을 통해 이루어질 수 있습니다.",
     "province": "강원특별자치도",
     "city": "속초시",
+    "domain": "w-jiseda.kr",
+    "realtimeBookingId": "https://map.naver.com/p/entry/place/1261125903",
+    "ybsId": "",
+    "tripPropertyId": "9764",
+    "partnerType": "distributor_a",
+    "tripProviderName": "(주)신비서",
     "amenities": [
       "주차장",
       "엘리베이터",
@@ -51,8 +58,7 @@
       "businessEmail": "",
       "businessType": "corporate",
       "businessCategory": "숙박업",
-      "eCommerceRegistrationNumber": "",
-      "ecommerceRegistrationNumber": ""
+      "eCommerceRegistrationNumber": ""
     },
     "contractInfo": {
       "contractStartDate": "2025-09-10T00:00:00.000Z",
@@ -514,14 +520,7 @@
         "surrounding": [ ],
         "commonArea": [ ]
       }
-    ],
-    "nameEn": "Sokcho  W&Jiseda Spa PoolVilla",
-    "domain": "w-jiseda.kr",
-    "realtimeBookingId": "https://map.naver.com/p/entry/place/1261125903",
-    "ybsId": "",
-    "tripPropertyId": "9764",
-    "partnerType": "distributor_a",
-    "tripProviderName": "(주)신비서"
+    ]
   },
   "rooms": [
     {
@@ -3718,6 +3717,7 @@
     }
   ],
   "homepage": {
+    "id": "8626255b-3dd4-4e4d-8767-f50e9db5fd87",
     "domain": "w-jiseda.kr",
     "templateType": "full_banner_slider_group",
     "images": [
@@ -4199,18 +4199,27 @@
             }
           ]
         },
-        "landing": {
+        "nearbyAttractions": {
           "sections": [ ]
         },
         "layoutMap": {
           "sections": [ ]
         },
-        "nearbyAttractions": {
+        "landing": {
           "sections": [ ]
         }
       },
+      "popup": {
+        "popups": [ ]
+      },
       "theme": {
         "font": {
+          "koMain": {
+            "cdn": null,
+            "key": "gyeonggimillenniumbackground",
+            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/2410-3@1.0/Batang_Regular.woff",
+            "family": "GyeonggiMillenniumBackground"
+          },
           "koSub": {
             "cdn": "https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.min.css",
             "key": "pretendard",
@@ -4222,12 +4231,6 @@
             "key": "cormorant",
             "woff2": null,
             "family": "Cormorant"
-          },
-          "koMain": {
-            "cdn": null,
-            "key": "gyeonggimillenniumbackground",
-            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/2410-3@1.0/Batang_Regular.woff",
-            "family": "GyeonggiMillenniumBackground"
           }
         },
         "color": {
@@ -4235,10 +4238,8 @@
           "secondary": "#324857"
         }
       },
-      "popup": {
-        "popups": [ ]
-      },
       "property": {
+        "name": "속초 W너와지세다 스파 풀빌라",
         "images": [
           {
             "id": "01a25e66-f6a0-7c61-95da-16439a374d0d",
@@ -4331,7 +4332,6 @@
             "category": "property_exterior"
           }
         ],
-        "name": "속초 W너와지세다 스파 풀빌라",
         "nameEn": "Sokcho  W&Jiseda Spa PoolVilla"
       },
       "roomtypes": [
@@ -6725,7 +6725,6 @@
         "ruralStayMark": null,
         "ruralStayMarks": [ ]
       }
-    },
-    "id": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
+    }
   }
 }

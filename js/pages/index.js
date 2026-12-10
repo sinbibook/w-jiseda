@@ -444,11 +444,6 @@
                 <div class="signature-slide-image">
                     <img src="${slide.imageUrl}" alt="${slide.description}">
                 </div>
-                <div class="signature-slide-content">
-                    <span class="quote-mark quote-top">"</span>
-                    <h3 class="signature-slide-title">${slide.description}</h3>
-                    <span class="quote-mark quote-bottom">"</span>
-                </div>
             `;
             slidesContainer.appendChild(slideElement);
         });
