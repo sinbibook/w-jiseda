@@ -134,8 +134,12 @@
     text-transform: uppercase;
 }
 
-.stylized-title {
+.stylized-title,
+.room-title {
     font-family: var(--font-en-main);
+}
+
+.stylized-title {
     font-size: clamp(4rem, 8vw, 8rem);
     font-weight: 400;
     color: color-mix(in srgb, var(--color-secondary) 30%, transparent);
@@ -285,7 +289,6 @@
 }
 
 .room-title {
-    font-family: var(--font-ko-main);
     font-size: 1.4rem;
     font-weight: 600;
     color: var(--color-secondary);
@@ -362,6 +365,13 @@
     color: var(--color-secondary);
 }
 
+/* Desktop room list */
+@media (width > 1024px) {
+    .stylized-title {
+        font-size: 64px;
+    }
+}
+
 /* Responsive Design */
 @media (max-width: 1024px) {
     .container {
@@ -428,7 +438,6 @@
     }
 
     .room-title {
-        font-family: var(--font-ko-main);
         font-weight: 600;
         color: var(--color-secondary);
         margin: 0 15px;

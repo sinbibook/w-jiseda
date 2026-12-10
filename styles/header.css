@@ -112,10 +112,14 @@
     position: relative;
 }
 
+.menu-item,
+.ybs-btn {
+    font-size: 1rem;
+}
+
 .menu-item {
     font-family: var(--font-ko-sub);
     color: white;
-    font-size: 1rem;
     font-weight: 500;
     cursor: pointer;
     position: relative;
@@ -280,7 +284,6 @@
     color: white;
     border: 1px solid rgba(255, 255, 255, 0.3);
     font-family: var(--font-en-main);
-    font-size: 0.9rem;
     font-weight: 400;
     text-transform: uppercase;
     letter-spacing: 0.1em;
