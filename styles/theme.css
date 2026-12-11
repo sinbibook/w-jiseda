@@ -3,16 +3,16 @@
 
 /* Font Faces */
 @font-face {
-  font-family: 'KccDodamdodam';
-  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/KCC-DodamdodamR.woff2') format('woff2');
+  font-family: 'CoolGuy';
+  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/2403@1.0/CoolGuy-Medium.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 
 /* CSS Variables */
 :root {
-  --font-ko-main: 'KccDodamdodam', sans-serif;
-  --font-ko-sub: 'KccDodamdodam', sans-serif;
+  --font-ko-main: 'CoolGuy', sans-serif;
+  --font-ko-sub: 'CoolGuy', sans-serif;
   --font-en-main: 'Cormorant', sans-serif;
   --color-primary: #F5F5F5;
   --color-secondary: #324857;

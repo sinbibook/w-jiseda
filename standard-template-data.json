@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.77.0",
-    "generatedAt": "2026-12-11T01:31:06.145615400Z",
+    "version": "1.78.0",
+    "generatedAt": "2026-12-11T01:38:36.422584893Z",
     "templateType": "full_banner_slider_group",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -4184,15 +4184,15 @@
         "font": {
           "koMain": {
             "cdn": null,
-            "key": "kccdodamdodam",
-            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/KCC-DodamdodamR.woff2",
-            "family": "KccDodamdodam"
+            "key": "coolguy",
+            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/2403@1.0/CoolGuy-Medium.woff2",
+            "family": "CoolGuy"
           },
           "koSub": {
             "cdn": null,
-            "key": "kccdodamdodam",
-            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302@1.0/KCC-DodamdodamR.woff2",
-            "family": "KccDodamdodam"
+            "key": "coolguy",
+            "woff2": "https://cdn.jsdelivr.net/gh/projectnoonnu/2403@1.0/CoolGuy-Medium.woff2",
+            "family": "CoolGuy"
           },
           "enMain": {
             "cdn": "https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300..700;1,300..700&display=swap",
