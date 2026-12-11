@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.90.0",
-    "generatedAt": "2026-12-11T02:32:55.468921771Z",
+    "version": "1.91.0",
+    "generatedAt": "2026-12-11T02:49:08.669477017Z",
     "templateType": "full_banner_slider_group",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -3959,7 +3959,7 @@
                 "description": "Stairway to Heaven"
               },
               "gallery": {
-                "title": "",
+                "title": " ",
                 "images": [
                   {
                     "id": "01a25e71-51ce-709c-a47f-139092c82ed8",
