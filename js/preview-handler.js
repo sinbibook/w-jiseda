@@ -383,7 +383,8 @@ if (typeof window.PreviewHandler === 'undefined') {
                 'reservation': 'reservation.html',
                 'directions': 'directions.html',
                 'nearbyAttractions': 'nearby-attractions.html',
-                'layoutMap': 'layout-map.html'
+                'layoutMap': 'layout-map.html',
+                'landing': 'landing.html'
             };
 
             const targetPage = pageMap[messageData.page];
@@ -486,6 +487,13 @@ if (typeof window.PreviewHandler === 'undefined') {
                         mapper = new LayoutMapMapper();
                     }
                     break;
+                case 'landing':
+                    if (window.LandingMapper) {
+                        mapper = new LandingMapper();
+                    }
+                    break;
+                case '404':
+                    break;
                 case 'room-list':
                     // 그룹 객실 목록 (room-list.html?group=그룹명). 그룹은 URL 파라미터로 고르고
                     // 객실은 어드민이 보낸 rooms[].group 으로 거른다
@@ -527,6 +535,9 @@ if (typeof window.PreviewHandler === 'undefined') {
                     // layoutMap 초기화 로직 (필요시)
                 }
             }
+
+            // landing 은 헤더/푸터가 없는 페이지라 여기서 끝낸다
+            if (currentPage === 'landing') return;
 
             // Header & Footer 매핑 (모든 페이지에서 공통 실행)
             // 헤더 DOM이 로드될 때까지 대기
@@ -667,7 +678,7 @@ if (typeof window.PreviewHandler === 'undefined') {
             }
 
             // 지원하는 페이지 확인
-            const supportedPages = ['index', 'main', 'room', 'facility', 'reservation', 'directions', 'nearbyAttractions', 'layoutMap'];
+            const supportedPages = ['index', 'main', 'room', 'facility', 'reservation', 'directions', 'nearbyAttractions', 'layoutMap', 'landing'];
             if (!supportedPages.includes(page)) {
                 return;
             }
@@ -784,6 +795,10 @@ if (typeof window.PreviewHandler === 'undefined') {
                     const mapper = this.createMapper(ReservationMapper);
                     mapper.mapPage();
                 }
+            } else if (page === 'landing') {
+                if (window.LandingMapper) {
+                    this.createMapper(LandingMapper).mapPage();
+                }
             } else if (page === 'directions') {
                 if (window.DirectionsMapper) {
                     const mapper = this.createMapper(DirectionsMapper);
@@ -870,7 +885,8 @@ if (typeof window.PreviewHandler === 'undefined') {
                 'directions': 'DirectionsMapper',
                 'nearbyAttractions': 'NearbyAttractionsMapper',
                 'layoutMap': 'LayoutMapMapper',
-                'room-list': 'RoomListMapper'
+                'room-list': 'RoomListMapper',
+                'landing': 'LandingMapper'
             };
 
             const mapperClass = mapperConfig[currentPage];
@@ -956,6 +972,8 @@ if (typeof window.PreviewHandler === 'undefined') {
             if (path.endsWith('/directions.html')) return 'directions';
             if (path.endsWith('/nearby-attractions.html')) return 'nearbyAttractions';
             if (path.endsWith('/layout-map.html')) return 'layoutMap';
+            if (path.endsWith('/landing.html')) return 'landing';
+            if (path.endsWith('/404.html')) return '404';
             // 그룹 객실 목록 — 없으면 index 로 떨어져 어드민 프리뷰에서 목록이 어드민 데이터로 다시 그려지지 않았다
             // (헤더 그룹 메뉴는 보이는데 눌러 들어가면 "해당 그룹의 객실이 없습니다")
             if (path.endsWith('/room-list.html')) return 'room-list';
