@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.81.0",
-    "generatedAt": "2026-12-11T02:04:27.992614219Z",
+    "version": "1.82.0",
+    "generatedAt": "2026-12-11T02:18:22.856598670Z",
     "templateType": "full_banner_slider_group",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -3708,17 +3708,25 @@
       {
         "logo": [
           {
-            "id": "14236d51-3344-436c-a293-a014507ea220",
-            "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1767078748133-mjnz84wtuvq.png",
+            "id": "01a262e4-e1ee-7be4-97f7-dfe61524171a",
+            "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1796955494029-0j4d4p8wl4.png",
             "sortOrder": 0,
             "description": "",
             "isSelected": true,
             "blockId": null
           },
           {
+            "id": "14236d51-3344-436c-a293-a014507ea220",
+            "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1767078748133-mjnz84wtuvq.png",
+            "sortOrder": 1,
+            "description": "",
+            "isSelected": false,
+            "blockId": null
+          },
+          {
             "id": "a256a412-ff06-4f79-8da5-67bf4ab6b1f2",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1764913906965-hbojd6y6a3.png",
-            "sortOrder": 1,
+            "sortOrder": 2,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3726,7 +3734,7 @@
           {
             "id": "df8269e7-cefb-49bf-92ec-952f7490d691",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1767078748134-8d3ul7ggvzx.png",
-            "sortOrder": 2,
+            "sortOrder": 3,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3734,7 +3742,7 @@
           {
             "id": "c8720ad5-b157-4bf2-b503-b09ea4790031",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1765442518957-unj6hpa04o.png",
-            "sortOrder": 3,
+            "sortOrder": 4,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3742,7 +3750,7 @@
           {
             "id": "ebc5b6e4-4b35-46db-a2b8-38cfaeb3f491",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1764913906966-xmkzrkjk93f.png",
-            "sortOrder": 4,
+            "sortOrder": 5,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3750,7 +3758,7 @@
           {
             "id": "a22b9bbf-0584-4184-a922-62410bb3b984",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1762910163032-ku0o45uzy2l.png",
-            "sortOrder": 5,
+            "sortOrder": 6,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3758,7 +3766,7 @@
           {
             "id": "f640452c-e539-4122-9f64-391d09654328",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1762909743232-p63dr9iueh.png",
-            "sortOrder": 6,
+            "sortOrder": 7,
             "description": "",
             "isSelected": false,
             "blockId": null
@@ -3766,7 +3774,7 @@
           {
             "id": "2ac5f398-4423-4885-80dc-f44de1b2383d",
             "url": "https://jlnjajtcnyqupfaqjerz.supabase.co/storage/v1/object/public/app-images/homepage/8626255b-3dd4-4e4d-8767-f50e9db5fd87/logo/1765442518959-svo58cyjvz.png",
-            "sortOrder": 7,
+            "sortOrder": 8,
             "description": "",
             "isSelected": false,
             "blockId": null
