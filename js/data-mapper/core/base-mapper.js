@@ -15,40 +15,20 @@ class BaseDataMapper {
     // ============================================================================
 
     /**
-     * JSON 데이터 로드
+     * URL 생성 헬퍼
+     * @param {string} page - 페이지 파일명 (예: 'room.html')
+     * @param {Object} params - 추가 쿼리 파라미터 (예: { id: 'room-001' })
+     * @returns {string} 완성된 URL
      */
-    async loadData() {
-        try {
-            // 캐시 방지를 위한 타임스탬프 추가
-            const timestamp = new Date().getTime();
-            const response = await fetch(`./standard-template-data.json?t=${timestamp}`);
-            this.data = await response.json();
-            this.isDataLoaded = true;
-            return this.data;
-        } catch (error) {
-            console.error('Failed to load property data:', error);
-            this.isDataLoaded = false;
-            throw error;
-        }
-    }
-
-    /**
-     * 데이터 업데이트 (프리뷰용)
-     * @param {Object} newData - 새로운 데이터
-     */
-    updateData(newData) {
-        if (!newData || typeof newData !== 'object') {
-            console.error('❌ Invalid data');
-            return;
-        }
-
-        this.data = newData;
-        this.isDataLoaded = true;
+    buildUrl(page, params = {}) {
+        const queryParams = new URLSearchParams(params);
+        const queryString = queryParams.toString();
+        return queryString ? `${page}?${queryString}` : page;
     }
 
     /**
      * 스네이크 케이스를 카멜 케이스로 변환
-     * API 데이터 변환용
+     * API 데이터(snake_case) → JavaScript 표준(camelCase)
      */
     convertToCamelCase(obj) {
         if (Array.isArray(obj)) {
@@ -62,6 +42,45 @@ class BaseDataMapper {
             }, {});
         }
         return obj;
+    }
+
+    /**
+     * JSON 데이터 로드
+     * standard-template-data.json만 사용
+     * 잘못된 쿼리스트링은 자동으로 제거
+     */
+    async loadData() {
+        try {
+            // URL 파라미터 확인
+            const urlParams = new URLSearchParams(window.location.search);
+
+            // 잘못된 쿼리스트링 감지 시 index로 리다이렉트
+            // 허용된 파라미터: id
+            const allowedParams = ['id'];
+            const allParamsValid = Array.from(urlParams.keys()).every(key => {
+                return allowedParams.includes(key);
+            });
+
+            if (window.location.search && !allParamsValid) {
+                // 루트로 리다이렉트
+                window.location.href = window.location.origin + window.location.pathname.replace(/[^/]*$/, '');
+                return;
+            }
+
+            // 캐시 방지를 위한 타임스탬프 추가
+            const timestamp = new Date().getTime();
+            const response = await fetch(`./standard-template-data.json?t=${timestamp}`);
+            const rawData = await response.json();
+
+            // 스네이크 케이스를 카멜 케이스로 자동 변환
+            this.data = this.convertToCamelCase(rawData);
+            this.isDataLoaded = true;
+            return this.data;
+        } catch (error) {
+            console.error('Failed to load property data:', error);
+            this.isDataLoaded = false;
+            throw error;
+        }
     }
 
     /**
@@ -83,21 +102,6 @@ class BaseDataMapper {
         return path.split('.').reduce((current, key) => {
             return current && current[key] !== undefined ? current[key] : defaultValue;
         }, obj);
-    }
-
-    /**
-     * 빈 값 체크 헬퍼 (private)
-     */
-    _isEmptyValue(value) {
-        return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
-    }
-
-    /**
-     * 텍스트 정제 헬퍼 (customFields 우선, fallback 지원)
-     */
-    sanitizeText(text, fallback = '') {
-        if (this._isEmptyValue(text)) return fallback;
-        return text.trim();
     }
 
     /**
@@ -125,83 +129,57 @@ class BaseDataMapper {
     }
 
     // ============================================================================
-    // 🏠 CUSTOMFIELDS HELPERS (Property & Room)
+    // 📝 TEXT UTILITIES
     // ============================================================================
 
     /**
-     * 숙소 이름 가져오기 (customFields 우선, 없으면 기본값)
+     * 값이 비어있는지 확인하는 헬퍼 메서드
+     * @private
+     * @param {any} value - 확인할 값
+     * @returns {boolean} 비어있으면 true
      */
-    getPropertyName() {
-        const customName = this.safeGet(this.data, 'homepage.customFields.property.name');
-        return this.sanitizeText(customName, this.safeGet(this.data, 'property.name') || '숙소명');
+    _isEmptyValue(value) {
+        return value === null || value === undefined || value === '';
     }
 
     /**
-     * 숙소 영문명 가져오기 (customFields 우선, 없으면 기본값)
+     * HTML 특수 문자를 이스케이프 처리하는 헬퍼 메서드 (XSS 방지)
+     * @private
+     * @param {string} text - 이스케이프할 텍스트
+     * @returns {string} 이스케이프 처리된 텍스트
      */
-    getPropertyNameEn() {
-        const customNameEn = this.safeGet(this.data, 'homepage.customFields.property.nameEn');
-        return this.sanitizeText(customNameEn, this.safeGet(this.data, 'property.nameEn') || 'PROPERTY NAME');
+    _escapeHTML(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
     }
 
     /**
-     * customFields에서 숙소 이미지 가져오기 (NO fallback - customFields만 사용)
-     * @param {string} imageCategory - 이미지 카테고리 (property_exterior 등)
-     * @returns {Array} - 이미지 배열
+     * 텍스트를 정제하는 헬퍼 메서드
+     * 빈 값이면 fallback 반환, 아니면 trim된 값 반환
+     * @param {string} text - 정제할 텍스트
+     * @param {string} fallback - 빈 값일 때 반환할 기본값
+     * @returns {string} 정제된 텍스트 또는 fallback
      */
-    getPropertyImages(imageCategory) {
-        const customImages = this.safeGet(this.data, 'homepage.customFields.property.images') || [];
-
-        // customFields에서 해당 카테고리의 이미지 필터링
-        const filteredImages = customImages.filter(img => img.category === imageCategory && img.isSelected);
-
-        return filteredImages.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    sanitizeText(text, fallback = '') {
+        if (this._isEmptyValue(text)) return fallback;
+        return text.trim();
     }
 
     /**
-     * 현재 객실의 customFields 데이터 가져오기
-     * @param {string} roomId - 객실 ID
-     * @returns {Object|null} - customFields.roomtypes에서 해당 객실 데이터
+     * 텍스트의 줄바꿈을 HTML <br> 태그로 변환하는 헬퍼 메서드 (XSS 안전)
+     * @private
+     * @param {string} text - 변환할 텍스트
+     * @param {string} fallback - 빈 값일 때 반환할 기본값
+     * @returns {string} 줄바꿈이 <br>로 변환된 HTML 문자열
      */
-    getRoomTypeCustomFields(roomId) {
-        const roomtypes = this.safeGet(this.data, 'homepage.customFields.roomtypes') || [];
-        return roomtypes.find(rt => rt.id === roomId) || null;
-    }
-
-    /**
-     * 객실 이름 가져오기 (customFields 우선, 없으면 기본값)
-     * @param {Object} room - 객실 데이터
-     * @returns {string} 객실 이름
-     */
-    getRoomName(room) {
-        const customFields = this.getRoomTypeCustomFields(room.id);
-        return this.sanitizeText(customFields?.name, room.name || '객실명');
-    }
-
-    /**
-     * 객실 영문명 가져오기 (customFields 우선, 없으면 기본값)
-     * @param {Object} room - 객실 데이터
-     * @returns {string} 객실 영문명
-     */
-    getRoomNameEn(room) {
-        const customFields = this.getRoomTypeCustomFields(room.id);
-        return this.sanitizeText(customFields?.nameEn, room.nameEn || 'ROOM NAME');
-    }
-
-    /**
-     * customFields에서 객실 이미지 가져오기 (NO fallback - customFields만 사용)
-     * @param {Object} room - 객실 데이터
-     * @param {string} imageCategory - 이미지 카테고리 (roomtype_interior, roomtype_exterior, roomtype_thumbnail)
-     * @returns {Array} - 이미지 배열
-     */
-    getRoomImages(room, imageCategory) {
-        const customFields = this.getRoomTypeCustomFields(room.id);
-        const customImages = customFields?.images || [];
-
-        // customFields에서 해당 카테고리의 이미지 필터링
-        const filteredImages = customImages.filter(img => img.category === imageCategory && img.isSelected);
-
-        return filteredImages.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    _formatTextWithLineBreaks(text, fallback = '') {
+        if (this._isEmptyValue(text)) return fallback;
+        // 앞뒤 공백 제거
+        const trimmedText = text.trim();
+        // 먼저 HTML 특수 문자를 이스케이프 처리한 후 줄바꿈 변환
+        const escapedText = this._escapeHTML(trimmedText);
+        return escapedText.replace(/\n/g, '<br>');
     }
 
     // ============================================================================
@@ -310,25 +288,94 @@ class BaseDataMapper {
     }
 
     // ============================================================================
+    // 🏠 CUSTOMFIELDS HELPERS (Property & Room)
+    // ============================================================================
+
+    /**
+     * 숙소 이름 가져오기 (customFields 우선, 없으면 기본값)
+     */
+    getPropertyName() {
+        const customName = this.safeGet(this.data, 'homepage.customFields.property.name');
+        return this.sanitizeText(customName, this.safeGet(this.data, 'property.name') || '숙소명');
+    }
+
+    /**
+     * 숙소 영문명 가져오기 (customFields 우선, 없으면 기본값)
+     */
+    getPropertyNameEn() {
+        const customNameEn = this.safeGet(this.data, 'homepage.customFields.property.nameEn');
+        return this.sanitizeText(customNameEn, this.safeGet(this.data, 'property.nameEn') || 'PROPERTY NAME');
+    }
+
+    /**
+     * 숙소 이미지 가져오기 (customFields의 카테고리별 이미지)
+     * @param {string} imageCategory - 이미지 카테고리 (property_thumbnail, property_exterior, property_surrounding)
+     * @returns {Array} 정렬된 이미지 배열
+     */
+    getPropertyImages(imageCategory) {
+        const customImages = this.safeGet(this.data, 'homepage.customFields.property.images') || [];
+
+        // 카테고리와 isSelected로 필터링
+        const filteredImages = customImages.filter(img => img.category === imageCategory && img.isSelected);
+
+        // sortOrder로 정렬
+        return filteredImages.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    }
+
+    /**
+     * 객실 타입별 customFields 가져오기
+     * @param {string} roomId - 객실 ID
+     * @returns {Object|null} 해당 객실의 customFields 또는 null
+     */
+    getRoomTypeCustomFields(roomId) {
+        const roomtypes = this.safeGet(this.data, 'homepage.customFields.roomtypes') || [];
+        return roomtypes.find(rt => rt.id === roomId) || null;
+    }
+
+    /**
+     * 객실 이름 가져오기 (customFields 우선, 없으면 기본값)
+     * @param {Object} room - 객실 데이터
+     * @returns {string} 객실 이름
+     */
+    getRoomName(room) {
+        const customFields = this.getRoomTypeCustomFields(room.id);
+        return this.sanitizeText(customFields?.name, room.name || '객실명');
+    }
+
+    /**
+     * 객실 영문명 가져오기 (customFields 우선, 없으면 기본값)
+     * @param {Object} room - 객실 데이터
+     * @returns {string} 객실 영문명
+     */
+    getRoomNameEn(room) {
+        const customFields = this.getRoomTypeCustomFields(room.id);
+        return this.sanitizeText(customFields?.nameEn, room.nameEn || 'ROOM NAME');
+    }
+
+    /**
+     * 객실 이미지 가져오기 (customFields의 카테고리별 이미지)
+     * @param {Object} room - 객실 데이터
+     * @param {string} imageCategory - 이미지 카테고리 (roomtype_interior, roomtype_exterior, roomtype_thumbnail)
+     * @returns {Array} 정렬된 이미지 배열
+     */
+    getRoomImages(room, imageCategory) {
+        const customFields = this.getRoomTypeCustomFields(room.id);
+        const customImages = customFields?.images || [];
+
+        // 카테고리와 isSelected로 필터링
+        const filteredImages = customImages.filter(img => img.category === imageCategory && img.isSelected);
+
+        // sortOrder로 정렬
+        return filteredImages.sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+    }
+
+    // ============================================================================
     // 📝 META & SEO UTILITIES
     // ============================================================================
 
     /**
      * 메타 태그 업데이트 (homepage.seo + 페이지별 SEO 병합)
      * @param {Object} pageSEO - 페이지별 SEO 데이터 (선택사항, 전역 SEO보다 우선 적용)
-     */
-    updateMetaTags(pageSEO = null) {
-        // homepage.seo 글로벌 SEO 데이터 적용
-        const globalSEO = this.safeGet(this.data, 'homepage.seo') || {};
-        // 전역 SEO와 페이지별 SEO를 병합합니다. 페이지별 설정이 우선됩니다.
-        const finalSEO = { ...globalSEO, ...(pageSEO || {}) };
-        if (Object.keys(finalSEO).length > 0) {
-            this.updateSEOInfo(finalSEO);
-        }
-    }
-
-    /**
-     * name 기반 meta 태그를 upsert (값 없으면 태그 생성 안 함 → 빈 태그 방지)
      */
     upsertMetaByName(name, content) {
         if (!content) return;
@@ -341,6 +388,16 @@ class BaseDataMapper {
         meta.setAttribute('content', content);
     }
 
+    updateMetaTags(pageSEO = null) {
+        // homepage.seo 글로벌 SEO 데이터 적용
+        const globalSEO = this.safeGet(this.data, 'homepage.seo') || {};
+        // 전역 SEO와 페이지별 SEO를 병합합니다. 페이지별 설정이 우선됩니다.
+        const finalSEO = { ...globalSEO, ...(pageSEO || {}) };
+        if (Object.keys(finalSEO).length > 0) {
+            this.updateSEOInfo(finalSEO);
+        }
+    }
+
     /**
      * SEO 정보 업데이트
      */
@@ -350,11 +407,19 @@ class BaseDataMapper {
         if (seo.title) {
             const title = this.safeSelect('title');
             if (title) title.textContent = seo.title;
+
+            // OG Title도 같이 업데이트
+            const ogTitle = this.safeSelect('meta[property="og:title"]');
+            if (ogTitle) ogTitle.setAttribute('content', seo.title);
         }
 
         if (seo.description) {
             const metaDescription = this.safeSelect('meta[name="description"]');
             if (metaDescription) metaDescription.setAttribute('content', seo.description);
+
+            // OG Description도 같이 업데이트
+            const ogDescription = this.safeSelect('meta[property="og:description"]');
+            if (ogDescription) ogDescription.setAttribute('content', seo.description);
         }
 
         if (seo.keywords) {
@@ -362,9 +427,27 @@ class BaseDataMapper {
             if (metaKeywords) metaKeywords.setAttribute('content', seo.keywords);
         }
 
+        // OG URL은 현재 페이지 URL로 설정
+        const ogUrl = this.safeSelect('meta[property="og:url"]');
+        if (ogUrl) ogUrl.setAttribute('content', window.location.href);
+
         // 네이버/구글 사이트 인증 meta 태그 주입 (값 있으면 생성/갱신)
         this.upsertMetaByName('naver-site-verification', seo.naverSiteVerification);
         this.upsertMetaByName('google-site-verification', seo.googleSiteVerification);
+    }
+
+    /**
+     * 기본 OG 이미지 가져오기 (로고 이미지 사용)
+     */
+    getDefaultOGImage() {
+        if (!this.isDataLoaded) return null;
+
+        const logoImages = this.safeGet(this.data, 'homepage.images.0.logo');
+        if (logoImages && logoImages.length > 0 && logoImages[0]?.url) {
+            return logoImages[0].url;
+        }
+
+        return null;
     }
 
     // ============================================================================
@@ -382,9 +465,19 @@ class BaseDataMapper {
      * 페이지별 초기화 (서브클래스에서 오버라이드)
      */
     async initialize() {
+        // 매핑 시작 표시 (아직 끝나지 않았어도 fallback이 끼어들지 않도록)
+        if (this.isPageMapper !== false) {
+            window.__pageSelfMapping = true;
+        }
+
         try {
             await this.loadData();
             await this.mapPage();
+            // 페이지가 자체 매핑을 마쳤음을 표시 (preview-handler의 fallback 중복 매핑 방지)
+            // header/footer 매퍼는 페이지 본문 매핑이 아니므로 제외
+            if (this.isPageMapper !== false) {
+                window.__pageSelfMapped = true;
+            }
         } catch (error) {
             console.error('Failed to initialize mapper:', error);
         }

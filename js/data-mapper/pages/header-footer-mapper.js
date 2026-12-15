@@ -6,6 +6,8 @@
 class HeaderFooterMapper extends BaseDataMapper {
     constructor() {
         super();
+        // 페이지 본문 매퍼가 아님 → __pageSelfMapped 플래그를 세우지 않음
+        this.isPageMapper = false;
     }
 
     // ============================================================================
@@ -18,13 +20,9 @@ class HeaderFooterMapper extends BaseDataMapper {
     mapFavicon() {
         if (!this.isDataLoaded) return;
 
-        // ImageHelpers가 로드되었는지 확인
-        if (typeof ImageHelpers === 'undefined') {
-            console.warn('⚠️ ImageHelpers not loaded yet, skipping favicon mapping');
-            return;
-        }
-
-        const logoUrl = ImageHelpers.extractLogoUrl(this.data);
+        // 로고 URL 추출 (ImageHelpers가 있을 때만)
+        const logoUrl = (typeof ImageHelpers !== 'undefined') ?
+            ImageHelpers.extractLogoUrl(this.data) : null;
 
         if (logoUrl) {
             // 기존 favicon 링크 찾기
@@ -48,33 +46,38 @@ class HeaderFooterMapper extends BaseDataMapper {
     mapHeaderLogo() {
         if (!this.isDataLoaded || !this.data.property) return;
 
-        const propertyName = this.getPropertyName();
+        const property = this.data.property;
 
-        // Header 로고 텍스트 매핑 (data-logo-text 속성 사용)
-        const logoText = this.safeSelect('[data-logo-text]');
-        if (logoText) {
-            logoText.textContent = propertyName;
-        }
+        // Header 로고 텍스트 매핑 (data-logo-text 속성 사용, customFields 우선)
+        const logoTextElements = this.safeSelectAll('[data-logo-text]');
+        logoTextElements.forEach(logoText => {
+            if (logoText) {
+                logoText.textContent = this.getPropertyName();
+            }
+        });
 
-        // ImageHelpers가 로드되었는지 확인
-        if (typeof ImageHelpers === 'undefined') {
-            console.warn('⚠️ ImageHelpers not loaded yet, skipping logo image mapping');
-            return;
-        }
-
-        // Header 로고 이미지 매핑 - JSON URL로 교체
+        // Header 로고 이미지 매핑 (data-logo 속성 사용)
         const logoImage = this.safeSelect('[data-logo]');
         if (logoImage) {
-            const logoUrl = ImageHelpers.extractLogoUrl(this.data);
+            // 로고 URL 추출
+            const logoUrl = (typeof ImageHelpers !== 'undefined') ?
+                ImageHelpers.extractLogoUrl(this.data) : null;
 
             if (logoUrl) {
+                logoImage.onerror = () => {
+                    console.warn('⚠️ 헤더 로고 이미지 로드 실패');
+                    // 로드 실패 시 placeholder 적용
+                    if (typeof ImageHelpers !== 'undefined') {
+                        ImageHelpers.applyPlaceholder(logoImage);
+                    }
+                };
                 logoImage.src = logoUrl;
-                logoImage.alt = propertyName || '로고';
-                logoImage.classList.remove('empty-image-placeholder');
+                logoImage.alt = this.getPropertyName();
             } else {
-                logoImage.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                logoImage.alt = '로고 없음';
-                logoImage.classList.add('empty-image-placeholder');
+                // 로고 URL 없을 때 placeholder 적용
+                if (typeof ImageHelpers !== 'undefined') {
+                    ImageHelpers.applyPlaceholder(logoImage);
+                }
             }
         }
     }
@@ -94,83 +97,86 @@ class HeaderFooterMapper extends BaseDataMapper {
         // 시설 메뉴 동적 생성
         this.mapFacilityMenuItems();
 
-        // 예약 버튼에 realtimeBookingId 매핑 및 클릭 이벤트 설정
-        this.mapReservationButtons();
+        // 새 페이지 메뉴 enabled 체크
+        this.mapNewPageMenuVisibility();
 
-        // YBS 버튼에 ybsId 매핑 및 클릭 이벤트 설정
-        this.mapYbsButtons();
+        // 예약 버튼에 realtimeBookingId 매핑
+        this.mapReservationButtons();
     }
 
     /**
-     * 예약 버튼에 예약 URL 매핑 및 클릭 이벤트 설정
-     * Admin에서 전체 URL을 저장하므로 직접 사용
+     * 예약 버튼에 realtimeBookingId 매핑 및 클릭 이벤트 설정
      */
     mapReservationButtons() {
         if (!this.isDataLoaded || !this.data.property) {
             return;
         }
 
-        // 전체 예약 URL 가져오기 (Admin에서 전체 링크 저장)
-        const realtimeBookingUrl = this.data.property.realtimeBookingId;
+        // realtimeBookingId 찾기 (전체 URL)
+        const realtimeBookingId = this.data.property.realtimeBookingId;
 
-        if (!realtimeBookingUrl) {
-            return;
-        }
+        if (realtimeBookingId && realtimeBookingId.startsWith('http')) {
+            const allBookingButtons = document.querySelectorAll('[data-booking-engine], [data-property-realtime-booking-id]');
+            const openBookingUrl = () => window.open(realtimeBookingId, '_blank');
 
-        // 모든 예약 버튼에 클릭 이벤트 설정
-        const reservationButtons = document.querySelectorAll('[data-booking-engine]');
-        reservationButtons.forEach(button => {
-            button.setAttribute('data-realtime-booking-url', realtimeBookingUrl);
-            button.addEventListener('click', () => {
-                window.open(realtimeBookingUrl, '_blank');
+            allBookingButtons.forEach(button => {
+                if (button.matches('[data-booking-engine]')) {
+                    button.setAttribute('data-realtime-booking-id', realtimeBookingId);
+                }
+                button.onclick = openBookingUrl;
             });
-        });
-    }
-
-    /**
-     * YBS 버튼에 ybsId 매핑 및 클릭 이벤트 설정
-     */
-    mapYbsButtons() {
-        if (!this.isDataLoaded || !this.data.property) {
-            return;
         }
-
-        // YBS URL 상수
-        const YBS_URL = 'https://rev.yapen.co.kr/external?ypIdx=';
 
         // ybsId 찾기
         const ybsId = this.data.property.ybsId;
+        const ybsButtons = document.querySelectorAll('[data-ybs-booking]');
 
-        // 모든 YBS 버튼 찾기
-        const ybsButtons = document.querySelectorAll('[data-ybs-button]');
+        if (ybsId && ybsId.trim() !== '') {
+            // YBS 예약 URL 생성
+            const ybsUrl = `https://rev.yapen.co.kr/external?ypIdx=${ybsId}`;
 
-        if (!ybsId) {
-            // ybsId가 없으면 모든 YBS 버튼 숨김
+            // 모든 YBS 버튼에 클릭 이벤트 설정 및 표시
+            ybsButtons.forEach(button => {
+                button.setAttribute('data-ybs-id', ybsId);
+                // 데스크톱/모바일 모두 flex로 표시
+                button.style.display = 'flex';
+                button.onclick = () => {
+                    window.open(ybsUrl, '_blank');
+                };
+            });
+        } else {
+            // ybsId가 없거나 빈 문자열이면 YBS 버튼 숨김 (CSS 기본값 유지)
             ybsButtons.forEach(button => {
                 button.style.display = 'none';
             });
-            return;
         }
-
-        // ybsId가 있으면 버튼 표시 및 클릭 이벤트 설정
-        ybsButtons.forEach(button => {
-            button.style.display = '';
-            button.setAttribute('data-ybs-id', ybsId);
-            // addEventListener 로 쌓지 않고 덮어쓴다. 미리보기는 샘플 데이터(ybsId "YBS ID")로 먼저 그린 뒤
-            // 실제 데이터로 다시 그리는데, 쌓이면 샘플 링크(ypIdx=YBS%20ID)까지 함께 열린다
-            button.onclick = () => {
-                window.open(`${YBS_URL}${ybsId}`, '_blank');
-            };
-        });
     }
 
     /**
      * 메인 메뉴 아이템 클릭 핸들러 설정
-     * 비활성화: 메인 메뉴는 호버만, 서브메뉴에만 클릭 이벤트
      */
     mapMainMenuItems() {
-        // 메인 메뉴 클릭 이벤트 제거됨
-        // 호버로 서브메뉴만 표시, 서브메뉴 아이템만 클릭 가능
+        // Spaces 메뉴 - 첫 번째 객실로 이동
+        const spacesMenu = document.querySelector('[data-room-link]');
+        if (spacesMenu) {
+            const rooms = this.safeGet(this.data, 'rooms');
+            if (rooms && rooms.length > 0) {
+                spacesMenu.onclick = () => {
+                    window.location.href = this.buildUrl('room.html', { id: rooms[0].id });
+                };
+            }
+        }
+
+        // Specials 메뉴 - 첫 번째 시설로 이동
+        const specialsMenu = document.querySelector('[data-facility-link]');
+        if (specialsMenu) {
+            const facilities = this.safeGet(this.data, 'property.facilities');
+            if (facilities && facilities.length > 0) {
+                specialsMenu.onclick = () => {
+                    window.location.href = this.buildUrl('facility.html', { id: facilities[0].id });
+                };
+            }
+        }
     }
 
     /**
@@ -275,147 +281,96 @@ class HeaderFooterMapper extends BaseDataMapper {
     }
 
     /**
-     * 객실 메뉴 아이템 동적 생성 (그룹 기반)
-     * rooms 배열에서 unique한 group 값을 추출하여 메뉴에 표시
-     * 예: A동, B동 등
+     * 객실 메뉴 아이템 동적 생성 (Side Header용, customFields 우선)
      */
     mapRoomMenuItems() {
         const roomData = this.safeGet(this.data, 'rooms');
+        if (!roomData || !Array.isArray(roomData)) return;
 
-        if (!roomData || !Array.isArray(roomData) || roomData.length === 0) {
-            return;
-        }
+        // displayOrder로 정렬
+        const sortedRooms = [...roomData].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
-        // 1. rooms 배열에서 unique한 group 값 추출
-        const uniqueGroups = [...new Set(roomData.map(room => room.group).filter(Boolean))];
+        // 객실 리스트 컨테이너 찾기
+        const roomsList = this.safeSelect('[data-rooms-list]');
+        if (!roomsList) return;
 
-        // group이 없으면 기본 메뉴 생성 (room-list.html로 이동)
-        if (uniqueGroups.length === 0) {
-            // 2. Desktop 메뉴 업데이트
-            const spacesMenu = document.querySelector('[data-menu="space"]');
+        // 기존 내용 초기화
+        roomsList.innerHTML = '';
 
-            if (spacesMenu) {
-                const desktopSubmenu = spacesMenu.closest('.menu-item-wrapper')?.querySelector('.submenu');
+        // 각 객실 아이템 생성 (customFields 우선)
+        sortedRooms.forEach((room) => {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
 
-                if (desktopSubmenu) {
-                    desktopSubmenu.innerHTML = '';
+            a.textContent = this.getRoomName(room);
+            a.style.cursor = 'pointer';
 
-                    const button = document.createElement('button');
-                    button.className = 'submenu-item';
-                    button.textContent = '객실 안내';
-                    button.onclick = () => {
-                        window.location.href = 'room-list.html';
-                    };
-                    desktopSubmenu.appendChild(button);
-                }
-            }
-
-            // 3. Mobile 메뉴 업데이트
-            const mobileContainer = document.getElementById('mobile-spaces-items');
-
-            if (mobileContainer) {
-                mobileContainer.innerHTML = '';
-
-                const button = document.createElement('button');
-                button.className = 'mobile-sub-item';
-                button.textContent = '객실 안내';
-                button.onclick = () => {
-                    window.location.href = 'room-list.html';
-                };
-                mobileContainer.appendChild(button);
-            }
-
-            return;
-        }
-
-        // 2. Desktop 메뉴 업데이트 (group 기반)
-        const spacesMenu = document.querySelector('[data-menu="space"]');
-
-        if (spacesMenu) {
-            const desktopSubmenu = spacesMenu.closest('.menu-item-wrapper')?.querySelector('.submenu');
-
-            if (desktopSubmenu) {
-                desktopSubmenu.innerHTML = '';
-
-                uniqueGroups.forEach(group => {
-                    const button = document.createElement('button');
-                    button.className = 'submenu-item';
-                    button.textContent = group;
-                    button.onclick = () => {
-                        window.location.href = `room-list.html?group=${encodeURIComponent(group)}`;
-                    };
-                    desktopSubmenu.appendChild(button);
-                });
-            }
-        }
-
-        // 3. Mobile 메뉴 업데이트 (group 기반)
-        const mobileContainer = document.getElementById('mobile-spaces-items');
-
-        if (mobileContainer) {
-            mobileContainer.innerHTML = '';
-
-            uniqueGroups.forEach(group => {
-                const button = document.createElement('button');
-                button.className = 'mobile-sub-item';
-                button.textContent = group;
-                button.onclick = () => {
-                    window.location.href = `room-list.html?group=${encodeURIComponent(group)}`;
-                };
-                mobileContainer.appendChild(button);
+            // 클릭 이벤트 추가
+            a.addEventListener('click', () => {
+                window.location.href = this.buildUrl('room.html', { id: room.id });
             });
-        }
+
+            li.appendChild(a);
+            roomsList.appendChild(li);
+        });
     }
 
     /**
-     * 시설 메뉴 아이템 동적 생성
+     * 시설 메뉴 아이템 동적 생성 (Side Header용)
      */
     mapFacilityMenuItems() {
         const facilityData = this.safeGet(this.data, 'property.facilities');
-
-        if (!facilityData || !Array.isArray(facilityData)) {
-            return;
-        }
+        if (!facilityData || !Array.isArray(facilityData)) return;
 
         // displayOrder로 정렬
-        const sortedFacilities = [...facilityData].sort((a, b) => a.displayOrder - b.displayOrder);
+        const sortedFacilities = [...facilityData].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
 
-        // Desktop 메뉴 업데이트
-        const specialsMenu = document.querySelector('[data-menu="specials"]');
+        // 편의시설 리스트 컨테이너 찾기
+        const facilitiesList = this.safeSelect('[data-facilities-list]');
+        if (!facilitiesList) return;
 
-        if (specialsMenu) {
-            const desktopSubmenu = specialsMenu.closest('.menu-item-wrapper')?.querySelector('.submenu');
+        // 기존 내용 초기화
+        facilitiesList.innerHTML = '';
 
-            if (desktopSubmenu) {
-                desktopSubmenu.innerHTML = '';
+        // 각 편의시설 아이템 생성
+        sortedFacilities.forEach((facility) => {
+            const li = document.createElement('li');
+            const a = document.createElement('a');
 
-                sortedFacilities.forEach(facility => {
-                    const button = document.createElement('button');
-                    button.className = 'submenu-item';
-                    button.textContent = facility.name;
-                    button.onclick = () => {
-                        window.location.href = `facility.html?id=${facility.id}`;
-                    };
-                    desktopSubmenu.appendChild(button);
-                });
-            }
-        }
+            a.textContent = this.sanitizeText(facility.name, '편의시설');
+            a.style.cursor = 'pointer';
 
-        // Mobile 메뉴 업데이트
-        const mobileContainer = document.getElementById('mobile-specials-items');
-
-        if (mobileContainer) {
-            mobileContainer.innerHTML = '';
-
-            sortedFacilities.forEach(facility => {
-                const button = document.createElement('button');
-                button.className = 'mobile-sub-item';
-                button.textContent = facility.name;
-                button.onclick = () => {
-                    window.location.href = `facility.html?id=${facility.id}`;
-                };
-                mobileContainer.appendChild(button);
+            // 클릭 이벤트 추가
+            a.addEventListener('click', () => {
+                window.location.href = this.buildUrl('facility.html', { id: facility.id });
             });
+
+            li.appendChild(a);
+            facilitiesList.appendChild(li);
+        });
+    }
+
+    /**
+     * 메뉴 배너 이미지 매핑 (customFields 우선)
+     * customFields.property.images (property_exterior) 사용
+     */
+    mapMenuBannerImg() {
+        if (!this.isDataLoaded) return;
+
+        const bannerImg = this.safeSelect('[data-menu-banner-img]');
+        if (!bannerImg) return;
+
+        // customFields에서 property_exterior 카테고리 이미지 가져오기
+        const exteriorImages = this.getPropertyImages('property_exterior');
+
+        if (exteriorImages.length > 0) {
+            bannerImg.src = exteriorImages[0].url;
+            bannerImg.alt = this.sanitizeText(exteriorImages[0].description, '메뉴 배너 이미지');
+        } else {
+            // placeholder 적용
+            if (typeof ImageHelpers !== 'undefined') {
+                ImageHelpers.applyPlaceholder(bannerImg);
+            }
         }
     }
 
@@ -429,101 +384,38 @@ class HeaderFooterMapper extends BaseDataMapper {
     mapFooterLogo() {
         if (!this.isDataLoaded || !this.data.property) return;
 
-        const propertyName = this.getPropertyName();
+        const property = this.data.property;
 
-        // ImageHelpers가 로드되었는지 확인
-        if (typeof ImageHelpers === 'undefined') {
-            console.warn('⚠️ ImageHelpers not loaded yet, skipping footer logo image mapping');
-
-            // 텍스트는 그대로 매핑
-            const footerLogoText = this.safeSelect('[data-footer-logo-text]');
-            if (footerLogoText) {
-                footerLogoText.textContent = propertyName;
-            }
-            return;
-        }
-
-        // Footer 로고 이미지 매핑 - JSON URL로 교체
+        // Footer 로고 이미지 매핑 (data-footer-logo 속성 사용)
         const footerLogoImage = this.safeSelect('[data-footer-logo]');
         if (footerLogoImage) {
-            const logoUrl = ImageHelpers.extractLogoUrl(this.data);
+            // 로고 URL 추출
+            const logoUrl = (typeof ImageHelpers !== 'undefined') ?
+                ImageHelpers.extractLogoUrl(this.data) : null;
 
             if (logoUrl) {
+                footerLogoImage.onerror = () => {
+                    console.warn('⚠️ 푸터 로고 이미지 로드 실패');
+                    // 로드 실패 시 placeholder 적용
+                    if (typeof ImageHelpers !== 'undefined') {
+                        ImageHelpers.applyPlaceholder(footerLogoImage);
+                    }
+                };
                 footerLogoImage.src = logoUrl;
-                footerLogoImage.alt = propertyName || '로고';
-                footerLogoImage.classList.remove('empty-image-placeholder');
+                footerLogoImage.alt = this.getPropertyName();
             } else {
-                footerLogoImage.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                footerLogoImage.alt = '로고 없음';
-                footerLogoImage.classList.add('empty-image-placeholder');
+                // 로고 URL 없을 때 placeholder 적용
+                if (typeof ImageHelpers !== 'undefined') {
+                    ImageHelpers.applyPlaceholder(footerLogoImage);
+                }
             }
-        }
-
-        // Footer 로고 텍스트 매핑
-        const footerLogoText = this.safeSelect('[data-footer-logo-text]');
-        if (footerLogoText) {
-            footerLogoText.textContent = propertyName;
-        }
-    }
-
-    /**
-     * Footer 사업자 정보 매핑
-     */
-    mapFooterInfo() {
-        if (!this.isDataLoaded || !this.data.property) return;
-
-        const property = this.data.property;
-        const businessInfo = property.businessInfo;
-
-        if (!businessInfo) {
-            return;
-        }
-
-        // 전화번호 매핑
-        const footerPhone = this.safeSelect('[data-footer-phone]');
-        if (footerPhone && property.contactPhone) {
-            footerPhone.textContent = property.contactPhone;
-        }
-
-        // 대표자명 매핑
-        const representativeNameElement = this.safeSelect('[data-footer-representative-name]');
-        if (representativeNameElement && businessInfo.representativeName) {
-            representativeNameElement.textContent = businessInfo.representativeName;
-        }
-
-        // 주소 매핑
-        const addressElement = this.safeSelect('[data-footer-address]');
-        if (addressElement && businessInfo.businessAddress) {
-            addressElement.textContent = businessInfo.businessAddress;
-        }
-
-        // 사업자번호 매핑
-        const businessNumberElement = this.safeSelect('[data-footer-business-number]');
-        if (businessNumberElement && businessInfo.businessNumber) {
-            businessNumberElement.textContent = businessInfo.businessNumber;
-        }
-
-        // 통신판매업신고번호
-        const ecommerceElement = this.safeSelect('[data-footer-ecommerce]');
-        if (ecommerceElement && businessInfo.eCommerceRegistrationNumber) {
-            ecommerceElement.textContent = businessInfo.eCommerceRegistrationNumber;
-        }
-
-        // 저작권 정보 매핑 - 신비서 하드코딩
-        const copyrightElement = this.safeSelect('[data-footer-copyright]');
-        if (copyrightElement) {
-            const currentYear = new Date().getFullYear();
-            // property.tripProviderName(Trip11 공급자명) 이 있으면 그 이름으로, 없으면 기존 '신비서'
-            // innerHTML 에 들어가므로 태그로 해석될 문자는 제거한다
-            const provider = String(this.safeGet(this.data, 'property.tripProviderName') || '').trim().replace(/[&<>"]/g, '') || '신비서';
-            copyrightElement.innerHTML = `<a href="https://www.sinbibook.com/" target="_blank" rel="noopener" style="color: inherit; text-decoration: none;">© ${currentYear} ${provider}. All rights reserved.</a>`;
         }
     }
 
     /**
      * Footer 농어촌민박사업자 이미지 매핑
-     * homepage.customFields.footer.ruralStayMarks (최대 세 장, 단일 ruralStayMark 호환) → [data-footer-rural-stay-mark]
-     * url 이 있을 때만 노출하고, 없으면 숨겨 기존 푸터와 같다.
+     * MAPPER: homepage.customFields.footer.ruralStayMarks (최대 세 장, 단일 ruralStayMark 호환) → [data-footer-rural-stay-mark] (로고 아래, 전화번호 위)
+     * 이미지가 있을 때만 노출하고, 없으면 숨겨 기존 푸터와 같다.
      * 프리뷰는 같은 페이지에서 다시 매핑하므로 매번 표시 상태를 되돌린다.
      */
     mapFooterRuralStayMark() {
@@ -552,42 +444,127 @@ class HeaderFooterMapper extends BaseDataMapper {
     }
 
     /**
-     * Footer 소셜 링크 매핑
-     * 값이 있는 링크만 표시하고, 노출되는 링크가 하나도 없으면 FOLLOW US 섹션 자체를 숨김
+     * Footer 사업자 정보 매핑
      */
-    mapSocialLinks() {
-        if (!this.isDataLoaded) return;
+    mapFooterInfo() {
+        if (!this.isDataLoaded || !this.data.property) return;
 
-        const socialLinks = this.safeGet(this.data, 'homepage.socialLinks') || {};
-        const socialSection = this.safeSelect('[data-social-links-section]');
+        const property = this.data.property;
+        const businessInfo = property.businessInfo;
 
-        // 소셜 링크 설정 객체와 루프를 사용한 매핑
-        const socialLinkConfig = [
-            { type: 'instagram', selector: '[data-social-instagram]' },
-            { type: 'facebook', selector: '[data-social-facebook]' },
-            { type: 'blog', selector: '[data-social-blog]' }
-        ];
+        if (!businessInfo) {
+            return;
+        }
 
-        // 실제로 노출되는 링크 개수 카운트
-        // (빈 객체 / 값이 빈 문자열 / 지원하지 않는 타입만 있는 경우 모두 0)
-        let visibleCount = 0;
+        // 전화번호 매핑 - 디자인상 레이블 없이 전화번호만 표시 (푸터 왼쪽 영역에 숙소명과 연락처를 크게 강조하기 위함)
+        const footerPhone = this.safeSelect('[data-footer-phone]');
+        if (footerPhone && property.contactPhone) {
+            footerPhone.textContent = `${property.contactPhone}`;
+        }
 
-        socialLinkConfig.forEach(({ type, selector }) => {
-            const linkElement = this.safeSelect(selector);
-            if (linkElement) {
-                if (socialLinks[type]) {
-                    linkElement.href = socialLinks[type];
-                    linkElement.style.display = 'flex';
-                    visibleCount++;
-                } else {
-                    linkElement.style.display = 'none';
+        // 이메일 매핑
+        const emailElement = this.safeSelect('[data-footer-email]');
+        if (emailElement && property.contactEmail) {
+            emailElement.textContent = property.contactEmail;
+        }
+
+        // 주소 매핑 (property.address 사용)
+        const addressElement = this.safeSelect('[data-footer-address]');
+        if (addressElement && property.address) {
+            addressElement.textContent = property.address;
+        }
+
+        // 대표자명 매핑
+        const representativeElement = this.safeSelect('[data-footer-representative]');
+        if (representativeElement && businessInfo.representativeName) {
+            representativeElement.textContent = `대표자 : ${businessInfo.representativeName}`;
+        }
+
+        // 사업자번호 매핑
+        const businessNumberElement = this.safeSelect('[data-footer-business-number]');
+        if (businessNumberElement && businessInfo.businessNumber) {
+            businessNumberElement.textContent = `사업자번호 : ${businessInfo.businessNumber}`;
+        }
+
+        // 통신판매업신고번호
+        const ecommerceElement = this.safeSelect('[data-footer-ecommerce]');
+        if (ecommerceElement) {
+            if (businessInfo.eCommerceRegistrationNumber) {
+                ecommerceElement.textContent = `통신판매업신고번호 : ${businessInfo.eCommerceRegistrationNumber}`;
+            } else {
+                // 통신판매업신고번호가 없으면 부모 라인 전체 숨김
+                const parentLine = ecommerceElement.closest('.footer-info-line');
+                if (parentLine) {
+                    parentLine.style.display = 'none';
                 }
             }
-        });
+        }
 
-        // 매핑된 링크가 하나도 없으면 FOLLOW US 섹션 자체를 숨김
-        if (socialSection) {
-            socialSection.style.display = visibleCount > 0 ? 'block' : 'none';
+        // 저작권 정보 매핑
+        const copyrightElement = this.safeSelect('[data-footer-copyright]');
+        if (copyrightElement) {
+            const currentYear = new Date().getFullYear();
+            // property.tripProviderName(Trip11 공급자명) 이 있으면 그 이름으로, 없으면 기존 '신비서'
+            // innerHTML 에 들어가므로 태그로 해석될 문자는 제거한다
+            const provider = String(this.safeGet(this.data, 'property.tripProviderName') || '').trim().replace(/[&<>"]/g, '') || '신비서';
+            copyrightElement.innerHTML = `<a href="https://sinbibook.com" target="_blank" style="color: inherit; text-decoration: none;">© ${currentYear} ${provider}. All rights reserved.</a>`;
+        }
+    }
+
+    /**
+     * Footer 메뉴 매핑 (객실, 시설) - customFields 우선
+     */
+    mapFooterMenus() {
+        if (!this.isDataLoaded) return;
+
+        // 객실 메뉴 매핑 (customFields 우선)
+        const roomsContainer = this.safeSelect('[data-footer-rooms]');
+        if (roomsContainer) {
+            const rooms = this.data.rooms || [];
+            roomsContainer.innerHTML = '';
+
+            if (rooms.length === 0) {
+                const emptyLink = document.createElement('a');
+                emptyLink.textContent = '객실명';
+                emptyLink.href = '#';
+                emptyLink.onclick = () => navigateTo('room');
+                roomsContainer.appendChild(emptyLink);
+            } else {
+                // displayOrder로 정렬
+                const sortedRooms = [...rooms].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+                sortedRooms.forEach((room) => {
+                    const link = document.createElement('a');
+                    link.textContent = this.getRoomName(room);
+                    link.href = '#';
+                    link.onclick = () => navigateTo('room', room.id);
+                    roomsContainer.appendChild(link);
+                });
+            }
+        }
+
+        // 시설 메뉴 매핑 - property.facilities 경로 사용
+        const facilitiesContainer = this.safeSelect('[data-footer-facilities]');
+        if (facilitiesContainer) {
+            const facilities = this.safeGet(this.data, 'property.facilities') || [];
+            facilitiesContainer.innerHTML = '';
+
+            if (facilities.length === 0) {
+                const emptyLink = document.createElement('a');
+                emptyLink.textContent = '시설명';
+                emptyLink.href = '#';
+                emptyLink.onclick = () => navigateTo('facility');
+                facilitiesContainer.appendChild(emptyLink);
+            } else {
+                // displayOrder로 정렬
+                const sortedFacilities = [...facilities].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+                sortedFacilities.forEach((facility, index) => {
+                    const link = document.createElement('a');
+                    link.textContent = this.sanitizeText(facility.name, `시설 ${index + 1}`);
+                    link.href = '#';
+                    link.onclick = () => navigateTo('facility', facility.id);
+                    facilitiesContainer.appendChild(link);
+                });
+            }
         }
     }
 
@@ -611,8 +588,59 @@ class HeaderFooterMapper extends BaseDataMapper {
         this.mapHeaderLogo();
         this.mapHeaderNavigation();
 
-        // About 메뉴에 동적 페이지 추가
-        this.mapAboutMenuItems();
+        // 메뉴 배너 이미지 매핑
+        this.mapMenuBannerImg();
+    }
+
+    /**
+     * Footer 소셜 링크 매핑
+     */
+    mapFooterSocialLinks() {
+        if (!this.isDataLoaded) return;
+
+        const socialLinks = this.safeGet(this.data, 'homepage.socialLinks');
+
+        // socialLinks가 빈 객체인지 체크
+        const hasAnyLink = socialLinks && Object.keys(socialLinks).length > 0;
+
+        // Facebook
+        const fbLink = this.safeSelect('[data-social-facebook]');
+        if (fbLink) {
+            if (hasAnyLink && socialLinks.facebook && socialLinks.facebook.trim() !== '') {
+                fbLink.href = socialLinks.facebook;
+                fbLink.target = '_blank';
+                fbLink.rel = 'noopener noreferrer';
+                fbLink.classList.remove('is-hidden');
+            } else {
+                fbLink.classList.add('is-hidden');
+            }
+        }
+
+        // Instagram
+        const igLink = this.safeSelect('[data-social-instagram]');
+        if (igLink) {
+            if (hasAnyLink && socialLinks.instagram && socialLinks.instagram.trim() !== '') {
+                igLink.href = socialLinks.instagram;
+                igLink.target = '_blank';
+                igLink.rel = 'noopener noreferrer';
+                igLink.classList.remove('is-hidden');
+            } else {
+                igLink.classList.add('is-hidden');
+            }
+        }
+
+        // Blog
+        const blogLink = this.safeSelect('[data-social-blog]');
+        if (blogLink) {
+            if (hasAnyLink && socialLinks.blog && socialLinks.blog.trim() !== '') {
+                blogLink.href = socialLinks.blog;
+                blogLink.target = '_blank';
+                blogLink.rel = 'noopener noreferrer';
+                blogLink.classList.remove('is-hidden');
+            } else {
+                blogLink.classList.add('is-hidden');
+            }
+        }
     }
 
     /** 푸터 실시간 달력: HTTP(S) 링크만 새 탭으로 연결하고 없으면 숨긴다. */
@@ -648,9 +676,13 @@ class HeaderFooterMapper extends BaseDataMapper {
 
         // Footer 매핑
         this.mapFooterLogo();
-        this.mapFooterInfo();
         this.mapFooterRuralStayMark();
-        this.mapSocialLinks();
+        this.mapFooterInfo();
+        this.mapFooterMenus();
+        this.mapFooterSocialLinks();
+
+        // E-commerce registration 매핑
+        this.mapEcommerceRegistration();
     }
 
     /**
@@ -675,72 +707,28 @@ class HeaderFooterMapper extends BaseDataMapper {
     }
 
     /**
-     * 메뉴 아이템 제거 (기존 항목 정리)
+     * 새로운 페이지 메뉴 활성화/비활성화 제어
+     * nearby-attractions, layout-map의 enabled 값에 따라 메뉴 표시/숨김
      */
-    removeMenuItems(container, pages) {
-        if (!container) return;
-        pages.forEach(page => {
-            const item = container.querySelector(`[data-menu-id="${page.id}"]`);
-            if (item) item.remove();
-        });
-    }
+    mapNewPageMenuVisibility() {
+        if (!this.isDataLoaded) return;
 
-    /**
-     * 메뉴 아이템 추가
-     */
-    addMenuItems(container, pages, className) {
-        if (!container) return;
-        pages.forEach(page => {
-            if (page.enabled) {
-                const button = document.createElement('button');
-                button.className = className;
-                button.setAttribute('data-menu-id', page.id);
-                button.textContent = page.name;
-                button.onclick = () => { window.location.href = page.path; };
-                container.appendChild(button);
-            }
-        });
-    }
+        const pages = this.safeGet(this.data, 'homepage.customFields.pages');
+        if (!pages) return;
 
-    /**
-     * About 메뉴에 layout-map, nearby-attractions 동적 추가
-     */
-    mapAboutMenuItems() {
-        const aboutMenu = document.querySelector('[data-menu="about"]');
-        if (!aboutMenu) return;
+        // Nearby Attractions 메뉴 제어
+        const naEnabled = pages?.nearbyAttractions?.sections?.[0]?.enabled !== false;
+        const naMenu = document.querySelector('[data-nearby-attractions-menu]');
+        if (naMenu) {
+            naMenu.style.display = naEnabled ? '' : 'none';
+        }
 
-        const submenu = aboutMenu.closest('.menu-item-wrapper')?.querySelector('.submenu');
-        if (!submenu) return;
-
-        const customPages = [
-            {
-                name: '주변 관광지',
-                id: 'nearby-attractions',
-                path: 'nearby-attractions.html',
-                enabled: this.safeGet(this.data, 'homepage.customFields.pages.nearbyAttractions.sections.0.enabled')
-            },
-            {
-                name: '숙소 배치도',
-                id: 'layout-map',
-                path: 'layout-map.html',
-                enabled: this.safeGet(this.data, 'homepage.customFields.pages.layoutMap.sections.0.enabled')
-            }
-        ];
-
-        // Desktop 메뉴 업데이트
-        this.removeMenuItems(submenu, customPages);
-        this.addMenuItems(submenu, customPages, 'submenu-item');
-
-        // Mobile 메뉴 업데이트
-        const mobileAboutSection = document.querySelector('.mobile-menu-section');
-        if (!mobileAboutSection) return;
-
-        const mobileAboutHeader = mobileAboutSection.querySelector('.mobile-accordion-header');
-        if (!mobileAboutHeader || !mobileAboutHeader.textContent.includes('About')) return;
-
-        const mobileAboutItems = mobileAboutSection.querySelector('.mobile-sub-items');
-        this.removeMenuItems(mobileAboutItems, customPages);
-        this.addMenuItems(mobileAboutItems, customPages, 'mobile-sub-item');
+        // Layout Map 메뉴 제어
+        const lmEnabled = pages?.layoutMap?.sections?.[0]?.enabled !== false;
+        const lmMenu = document.querySelector('[data-layout-map-menu]');
+        if (lmMenu) {
+            lmMenu.style.display = lmEnabled ? '' : 'none';
+        }
     }
 
     /**
@@ -756,12 +744,4 @@ if (typeof module !== 'undefined' && module.exports) {
     module.exports = HeaderFooterMapper;
 } else {
     window.HeaderFooterMapper = HeaderFooterMapper;
-}
-
-// 자동 초기화 (headerFooterLoaded 이벤트 기반)
-if (typeof window !== 'undefined') {
-    document.addEventListener('headerFooterLoaded', function() {
-        const headerFooterMapper = new HeaderFooterMapper();
-        headerFooterMapper.initialize();
-    });
 }

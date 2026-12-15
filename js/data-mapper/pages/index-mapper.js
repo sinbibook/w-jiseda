@@ -1,711 +1,624 @@
 /**
  * Index Page Data Mapper
- * index.html 전용 매핑 함수들을 포함한 클래스
- * BaseDataMapper를 상속받아 index 페이지 특화 기능 제공
+ * Extends BaseDataMapper for Index page specific mappings
  */
 class IndexMapper extends BaseDataMapper {
     constructor() {
         super();
     }
 
-    // ============================================================================
-    // 🏠 INDEX PAGE SPECIFIC MAPPINGS
-    // ============================================================================
-
     /**
-     * Video 엘리먼트 생성 헬퍼
+     * 메인 매핑 메서드
      */
-    _createVideoElement(url, extraAttrs = {}) {
-        const videoEl = document.createElement('video');
-        videoEl.src = url;
-        videoEl.autoplay = true;
-        videoEl.muted = true;
-        videoEl.loop = true;
-        videoEl.playsInline = true;
-        Object.entries(extraAttrs).forEach(([k, v]) => videoEl.setAttribute(k, v));
-        return videoEl;
-    }
-
-    /**
-     * videos 배열에서 isSelected + sortOrder 기준 첫 번째 영상 반환
-     */
-    _getSelectedVideo(videos) {
-        return (videos || [])
-            .filter(v => v.isSelected === true)
-            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))[0] || null;
-    }
-
-    /**
-     * Hero 섹션 매핑 (슬라이더 이미지 생성)
-     */
-    mapHeroSection() {
+    async mapPage() {
         if (!this.isDataLoaded) return;
 
-        const heroData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.hero');
+        try {
+            // SEO 메타 태그 업데이트
+            this.updateMetaTags();
 
-        const mediaType = heroData?.mediaType || 'image';
-        if (mediaType === 'video') {
-            this.mapHeroVideo(heroData?.videos || []);
-        } else {
-            this.mapHeroSlider(heroData?.images || []);
-        }
+            // 각 섹션 매핑
+            this.mapHeroSection();
+            this.mapEssenceSection();
+            this.mapSignatureSection();
+            this.mapGallerySection();
+            this.mapClosingSection();
 
-        if (!heroData) return;
+            // E-commerce 등록번호 매핑 (footer)
+            this.mapEcommerceRegistration();
 
-        // 슬라이더 초기화 (index.js의 initHeroSlider 호출)
-        if (mediaType === 'image' && typeof window.initHeroSlider === 'function') {
-            window.initHeroSlider(true); // skipDelay=true
+            // 애니메이션 재초기화
+            this.reinitializeScrollAnimations();
+
+            // 슬라이더 재초기화
+            this.reinitializeSliders();
+
+        } catch (error) {
+            console.error('Failed to map index page:', error);
         }
     }
 
     /**
-     * Hero Video 매핑 (video 모드)
+     * 슬라이더 재초기화
+     */
+    reinitializeSliders() {
+        const heroData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.hero');
+        const galleryData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.gallery');
+
+        // Hero 슬라이더 재초기화 (영상 모드일 때 스킵)
+        if (heroData?.mediaType !== 'video' && typeof window.initHeroSlider === 'function') {
+            window.initHeroSlider();
+        }
+
+        // Gallery 슬라이더 재초기화 (영상 모드일 때 스킵)
+        if (galleryData?.mediaType !== 'video' && typeof window.initGallerySlider === 'function') {
+            window.initGallerySlider();
+        }
+
+        // Signature 섹션 재초기화 (썸네일 클릭 이벤트)
+        this.initSignatureInteraction();
+    }
+
+    /**
+     * Signature 섹션 인터랙션 초기화
+     */
+    initSignatureInteraction() {
+        const signatureData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.signature');
+        if (!signatureData || !signatureData.images) return;
+
+        // 영상 모드일 때는 인터랙션 초기화 스킵
+        if (signatureData.mediaType === 'video') return;
+
+        const selectedImages = signatureData.images
+            .filter(img => img.isSelected === true)
+            .sort((a, b) => a.sortOrder - b.sortOrder)
+            .slice(0, 4);
+
+        if (selectedImages.length === 0) return;
+
+        const mainImg = this.safeSelect('[data-signature-main-img]');
+        const description = this.safeSelect('[data-signature-description]');
+        const thumbnails = Array.from(this.safeSelectAll('.signature-thumb'));
+
+        if (!mainImg || !description || thumbnails.length === 0) return;
+
+        // 초기 활성 썸네일 설정
+        thumbnails[0]?.classList.add('active');
+
+        // 썸네일 클릭 이벤트 (중복 등록 방지를 위해 cloneNode로 기존 리스너 제거)
+        thumbnails.forEach((thumb, index) => {
+            if (!selectedImages[index]) return;
+
+            const fresh = thumb.cloneNode(true);
+            thumb.parentNode.replaceChild(fresh, thumb);
+            thumbnails[index] = fresh;
+
+            fresh.addEventListener('click', () => {
+                // 모든 썸네일에서 active 클래스 제거
+                thumbnails.forEach(t => t.classList.remove('active'));
+
+                // 클릭된 썸네일에 active 클래스 추가
+                fresh.classList.add('active');
+
+                const imgData = selectedImages[index];
+
+                // 페이드 아웃
+                mainImg.style.opacity = '0';
+
+                setTimeout(() => {
+                    // 이미지와 설명 변경
+                    mainImg.src = imgData.url;
+                    mainImg.alt = this.sanitizeText(imgData.description, 'Signature Image');
+                    description.innerHTML = this._formatTextWithLineBreaks(imgData.description);
+
+                    // 페이드 인
+                    mainImg.style.opacity = '1';
+                }, 250);
+            });
+        });
+    }
+
+    // ============================================================================
+    // 🎥 VIDEO HELPERS
+    // ============================================================================
+
+    /**
+     * 비디오 엘리먼트 생성
+     */
+    _createVideoElement(url) {
+        const video = document.createElement('video');
+        video.src = url;
+        video.autoplay = true;
+        video.loop = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        return video;
+    }
+
+    /**
+     * videos 배열에서 선택된 영상 URL 반환
+     */
+    _getSelectedVideo(videos) {
+        if (!videos || !Array.isArray(videos)) return null;
+        const selected = videos.find(v => v.isSelected === true);
+        return selected?.url || null;
+    }
+
+    // ============================================================================
+    // 🎯 HERO SECTION MAPPING
+    // ============================================================================
+
+    /**
+     * Hero Section 매핑 (메인 소개 섹션)
+     */
+    mapHeroSection() {
+        const heroData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.hero');
+        if (!heroData) return;
+
+        // 숙소 영문명 매핑 (customFields 우선)
+        const propertyNameEn = this.getPropertyNameEn();
+        const heroPropertyNameEn = this.safeSelect('[data-hero-property-name-en]');
+        if (heroPropertyNameEn) {
+            heroPropertyNameEn.textContent = propertyNameEn;
+        }
+
+        // 메인 소개 타이틀 매핑
+        const heroTitleElement = this.safeSelect('[data-hero-title]');
+        if (heroTitleElement) {
+            heroTitleElement.textContent = this.sanitizeText(heroData?.title, '메인 히어로 타이틀');
+        }
+
+        // 메인 소개 설명 매핑
+        const heroDescElement = this.safeSelect('[data-hero-description]');
+        if (heroDescElement) {
+            heroDescElement.innerHTML = this._formatTextWithLineBreaks(heroData?.description, '메인 히어로 설명');
+        }
+
+        const progressContainer = this.safeSelect('.hero-progress-container');
+
+        if (heroData.mediaType === 'video') {
+            if (progressContainer) progressContainer.style.display = 'none';
+            this.mapHeroVideo(heroData.videos);
+        } else {
+            if (progressContainer) progressContainer.style.display = '';
+            // 히어로 슬라이더 이미지 매핑
+            if (heroData.images && Array.isArray(heroData.images)) {
+                this.mapHeroSlider(heroData.images);
+            }
+        }
+    }
+
+    /**
+     * Hero Video 매핑
      */
     mapHeroVideo(videos) {
-        const heroSlider = document.getElementById('hero-slider');
-        if (!heroSlider) return;
+        const sliderContainer = this.safeSelect('[data-hero-slider]');
+        if (!sliderContainer) return;
 
-        heroSlider.innerHTML = '';
+        sliderContainer.innerHTML = '';
 
-        const selectedVideo = this._getSelectedVideo(videos);
+        const videoUrl = this._getSelectedVideo(videos);
+        if (!videoUrl) return;
 
-        if (!selectedVideo) {
-            const slide = document.createElement('div');
-            slide.className = 'hero-slide active';
-            const img = document.createElement('img');
-            img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-            img.alt = '영상 없음';
-            img.className = 'empty-image-placeholder';
-            slide.appendChild(img);
-            heroSlider.appendChild(slide);
+        const video = this._createVideoElement(videoUrl);
+        video.className = 'hero-video';
+        sliderContainer.appendChild(video);
+    }
+
+    /**
+     * Hero Slider 이미지 매핑
+     */
+    mapHeroSlider(images) {
+        const sliderContainer = this.safeSelect('[data-hero-slider]');
+        if (!sliderContainer) return;
+
+        // ImageHelpers를 사용하여 선택된 이미지 필터링 및 정렬
+        const selectedImages = ImageHelpers.getSelectedImages(images);
+
+        // 슬라이더 초기화
+        sliderContainer.innerHTML = '';
+
+        if (selectedImages.length === 0) {
+            // 이미지가 없을 경우 placeholder 슬라이드 추가
+            const slideDiv = document.createElement('div');
+            slideDiv.className = 'hero-slide active';
+
+            const imgElement = document.createElement('img');
+            // 이미지 없을 때 placeholder 적용
+            if (typeof ImageHelpers !== 'undefined') {
+                ImageHelpers.applyPlaceholder(imgElement);
+            }
+
+            slideDiv.appendChild(imgElement);
+            sliderContainer.appendChild(slideDiv);
             return;
         }
 
-        heroSlider.appendChild(this._createVideoElement(selectedVideo.url, { 'data-hero-video': '' }));
-    }
-
-    /**
-     * Hero Slider 이미지 매핑 (image 모드)
-     */
-    mapHeroSlider(images) {
-        const heroSlider = document.getElementById('hero-slider');
-        if (!heroSlider) return;
-
-        heroSlider.innerHTML = '';
-
-        const normalizedImages = (images || [])
-            .filter(img => img.isSelected)
-            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-
-        if (normalizedImages.length === 0) {
-            const slide = document.createElement('div');
-            slide.className = 'hero-slide active';
-            const img = document.createElement('img');
-            img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-            img.alt = 'No Image Available';
-            img.className = 'empty-image-placeholder';
-            img.loading = 'lazy';
-            slide.appendChild(img);
-            heroSlider.appendChild(slide);
-        } else {
-            normalizedImages.forEach((img, index) => {
-                const slide = document.createElement('div');
-                slide.className = `hero-slide${index === 0 ? ' active' : ''}`;
-                slide.innerHTML = `<img src="${img.url}" alt="${img.description || 'Hero Image'}" loading="${index === 0 ? 'eager' : 'lazy'}">`;
-                heroSlider.appendChild(slide);
-            });
-        }
-    }
-
-    /**
-     * Room Preview 섹션 매핑
-     */
-    mapRoomPreviewSection() {
-        if (!this.isDataLoaded) return;
-
-        const roomsData = this.safeGet(this.data, 'rooms');
-        const tabsContainer = this.safeSelect('[data-room-tabs]');
-        const descriptionsContainer = this.safeSelect('[data-room-descriptions]');
-        const imagesContainer = this.safeSelect('[data-room-images]');
-
-        if (!tabsContainer || !descriptionsContainer || !imagesContainer) return;
-
-        // 기존 콘텐츠 클리어
-        tabsContainer.innerHTML = '';
-        descriptionsContainer.innerHTML = '';
-        imagesContainer.innerHTML = '';
-
-        // 1. unique한 group 추출
-        const uniqueGroups = (roomsData && Array.isArray(roomsData))
-            ? [...new Set(roomsData.map(room => room.group).filter(Boolean))]
-            : [];
-
-        // 데이터가 없을 때 placeholder UI 생성
-        if (uniqueGroups.length === 0) {
-            // Placeholder 탭
-            const placeholderTab = document.createElement('button');
-            placeholderTab.className = 'room-tab active';
-            placeholderTab.setAttribute('data-room', 'placeholder');
-            placeholderTab.innerHTML = `
-                <span class="room-tab-number">00</span>
-                <span class="room-tab-name">No Rooms</span>
-            `;
-            tabsContainer.appendChild(placeholderTab);
-
-            // Placeholder 설명
-            const placeholderDesc = document.createElement('div');
-            placeholderDesc.className = 'room-desc-item active';
-            placeholderDesc.setAttribute('data-room', 'placeholder');
-            placeholderDesc.innerHTML = '<p class="room-desc-text">객실 정보가 없습니다.</p>';
-            descriptionsContainer.appendChild(placeholderDesc);
-
-            // Placeholder 이미지
-            const placeholderImage = document.createElement('div');
-            placeholderImage.className = 'room-image-item active';
-            placeholderImage.setAttribute('data-room', 'placeholder');
-            const img = document.createElement('img');
-            img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-            img.alt = 'No Room Image';
-            img.className = 'empty-image-placeholder';
-            placeholderImage.appendChild(img);
-            imagesContainer.appendChild(placeholderImage);
-        } else {
-            uniqueGroups.forEach((group, index) => {
-                // 해당 그룹의 모든 객실 찾기
-                const roomsInGroup = roomsData.filter(room => room.group === group);
-                if (roomsInGroup.length === 0) return;
-
-                // 탭 생성
-                const tab = document.createElement('button');
-                tab.className = `room-tab${index === 0 ? ' active' : ''}`;
-                tab.setAttribute('data-room', group);
-                tab.innerHTML = `
-                    <span class="room-tab-content">
-                        <span class="room-tab-number">${String(index + 1).padStart(2, '0')}</span>
-                        <span class="room-tab-name">${group}</span>
-                    </span>
-                    <button class="room-tab-detail-btn" data-group="${group}">
-                        <span class="btn-text">VIEW</span>
-                        <svg class="icon" viewBox="0 0 24 24">
-                            <line x1="7" y1="17" x2="17" y2="7"></line>
-                            <polyline points="7,7 17,7 17,17"></polyline>
-                        </svg>
-                    </button>
-                `;
-                tabsContainer.appendChild(tab);
-
-                // VIEW 버튼 클릭 이벤트
-                const detailBtn = tab.querySelector('.room-tab-detail-btn');
-                detailBtn.addEventListener('click', (e) => {
-                    e.stopPropagation(); // tab 클릭 이벤트 방지
-                    window.location.href = `room-list.html?group=${encodeURIComponent(group)}`;
-                });
-
-                // 설명 생성 (customFields 우선)
-                const descItem = document.createElement('div');
-                descItem.className = `room-desc-item${index === 0 ? ' active' : ''}`;
-                descItem.setAttribute('data-room', group);
-                const propertyName = this.getPropertyName();
-                descItem.innerHTML = `<p class="room-desc-text">${propertyName}의 ${group} 객실입니다.</p>`;
-                descriptionsContainer.appendChild(descItem);
-
-                // 이미지 슬라이더 생성 - 그룹의 모든 객실 썸네일 수집
-                const imageItem = document.createElement('div');
-                imageItem.className = `room-image-item${index === 0 ? ' active' : ''}`;
-                imageItem.setAttribute('data-room', group);
-
-                // 그룹 내 모든 객실의 썸네일 수집 (customFields 우선)
-                const allThumbnails = [];
-
-                roomsInGroup.forEach(room => {
-                    const selectedThumbnails = this.getRoomImages(room, 'roomtype_thumbnail');
-                    allThumbnails.push(...selectedThumbnails);
-                });
-
-                if (allThumbnails.length === 0) {
-                    const img = document.createElement('img');
-                    img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                    img.alt = 'No Room Image';
-                    img.className = 'empty-image-placeholder';
-                    imageItem.appendChild(img);
-                } else {
-                    const sliderHTML = `
-                        <div class="room-image-slider">
-                            <div class="room-slide-track">
-                                ${allThumbnails.map((img, imgIndex) => `
-                                    <div class="room-slide${imgIndex === 0 ? ' active' : ''}">
-                                        <img src="${img.url}" alt="${img.description || group}" loading="lazy">
-                                    </div>
-                                `).join('')}
-                            </div>
-                            <div class="room-slider-controls">
-                                <button class="room-slider-prev">‹</button>
-                                <button class="room-slider-next">›</button>
-                            </div>
-                        </div>
-                    `;
-                    imageItem.innerHTML = sliderHTML;
-                }
-                imagesContainer.appendChild(imageItem);
-            });
-
-            // 슬라이더 및 애니메이션 초기화
-            if (typeof window.initRoomImageSlider === 'function') {
-                window.initRoomImageSlider();
+        // 이미지 생성
+        selectedImages.forEach((img, index) => {
+            const slideDiv = document.createElement('div');
+            slideDiv.className = 'hero-slide';
+            if (index === 0) {
+                slideDiv.classList.add('active');
             }
 
-            if (typeof window.initRoomPreviewAnimation === 'function') {
-                window.initRoomPreviewAnimation();
-            }
+            const imgElement = document.createElement('img');
+            imgElement.src = img.url;
+            imgElement.alt = this.sanitizeText(img.description, '히어로 이미지');
+            imgElement.loading = index === 0 ? 'eager' : 'lazy';
 
-            // Room tabs 이벤트 리스너 - 모바일과 데스크톱 지원
-            const tabs = document.querySelectorAll('.room-tab');
-            const images = document.querySelectorAll('.room-image-item');
-            const descItems = document.querySelectorAll('.room-desc-item');
-
-            function activateTab(tab) {
-                const roomType = tab.dataset.room;
-                tabs.forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-
-                images.forEach(img => {
-                    img.classList.toggle('active', img.dataset.room === roomType);
-                });
-
-                descItems.forEach(item => {
-                    item.classList.toggle('active', item.dataset.room === roomType);
-                });
-            }
-
-            tabs.forEach(tab => {
-                // Desktop: hover event
-                tab.addEventListener('mouseenter', () => {
-                    if (window.innerWidth > 768) {
-                        activateTab(tab);
-                    }
-                });
-
-                // Mobile: click/touch event
-                tab.addEventListener('click', (e) => {
-                    // VIEW 버튼 클릭시에는 preventDefault 하지 않음
-                    if (!e.target.closest('.room-tab-detail-btn')) {
-                        e.preventDefault();
-                        activateTab(tab);
-                    }
-                });
-
-                // iOS Safari 전용 터치 이벤트
-                tab.addEventListener('touchend', (e) => {
-                    // VIEW 버튼 터치시에는 preventDefault 하지 않음
-                    if (!e.target.closest('.room-tab-detail-btn')) {
-                        e.preventDefault();
-                        activateTab(tab);
-                    }
-                }, { passive: false });
-            });
-        }
+            slideDiv.appendChild(imgElement);
+            sliderContainer.appendChild(slideDiv);
+        });
     }
 
+    // ============================================================================
+    // 💎 ESSENCE SECTION MAPPING
+    // ============================================================================
+
     /**
-     * Essence 섹션 매핑
+     * Essence Section 매핑 (핵심 메시지 섹션)
      */
     mapEssenceSection() {
-        if (!this.isDataLoaded) return;
-
         const essenceData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.essence');
         if (!essenceData) return;
 
-        const titleEl = this.safeSelect('[data-essence-title]');
-        const descEl = this.safeSelect('[data-essence-description]');
-
-        if (titleEl) {
-            const description = (essenceData.description !== undefined && essenceData.description !== '')
-                ? essenceData.description
-                : '특징 섹션 설명';
-            titleEl.innerHTML = description.replace(/\n/g, '<br>');
-        }
-        if (descEl) {
-            const title = (essenceData.title !== undefined && essenceData.title !== '')
-                ? essenceData.title
-                : '특징 섹션 타이틀';
-            descEl.textContent = title;
+        // 타이틀 매핑
+        const titleElement = this.safeSelect('[data-essence-title]');
+        if (titleElement) {
+            titleElement.textContent = this.sanitizeText(essenceData?.title, '특징 섹션 타이틀');
         }
 
-        this._resetEssenceLayout();
+        // 설명 매핑 (description이 images 다음에 오는 새로운 구조 지원)
+        const descElement = this.safeSelect('[data-essence-description]');
+        if (descElement) {
+            descElement.innerHTML = this._formatTextWithLineBreaks(essenceData?.description, '특징 섹션 설명');
+        }
 
-        const mediaType = essenceData.mediaType || 'image';
-        if (mediaType === 'video') {
-            this.initEssenceVideo(essenceData.videos || []);
+        const essenceImg = this.safeSelect('[data-essence-img]');
+        const essenceLeft = this.safeSelect('.essence-left');
+
+        if (essenceData.mediaType === 'video') {
+            if (essenceImg) essenceImg.style.display = 'none';
+            if (essenceLeft) {
+                essenceLeft.querySelectorAll('.essence-video').forEach(v => v.remove());
+                const videoUrl = this._getSelectedVideo(essenceData.videos);
+                if (videoUrl) {
+                    const video = this._createVideoElement(videoUrl);
+                    video.className = 'essence-video';
+                    essenceLeft.appendChild(video);
+                }
+            }
         } else {
-            this.initEssenceImages(essenceData.images || []);
-        }
-    }
-
-    /**
-     * Essence 레이아웃 초기화 (video ↔ image 전환 시 cleanup)
-     */
-    _resetEssenceLayout() {
-        const left = this.safeSelect('[data-essence-image-0]');
-        const right = this.safeSelect('[data-essence-image-1]');
-
-        if (left) {
-            left.querySelectorAll('video').forEach(v => v.remove());
-            const img = left.querySelector('img');
-            if (img) img.style.display = '';
-            left.style.gridColumn = '';
-            left.classList.remove('video-mode');
-        }
-        if (right) right.style.display = '';
-    }
-
-    /**
-     * Essence Video 매핑 (video 모드)
-     * - right 슬롯 숨기고, left 슬롯을 2컬럼으로 확장
-     * - center 텍스트는 그대로 유지
-     */
-    initEssenceVideo(videos) {
-        const left = this.safeSelect('[data-essence-image-0]');
-        const right = this.safeSelect('[data-essence-image-1]');
-
-        if (right) right.style.display = 'none';
-
-        if (left) {
-            left.style.gridColumn = '1 / 3';
-            left.classList.add('video-mode');
-            const img = left.querySelector('img');
-            if (img) img.style.display = 'none';
-
-            const selectedVideo = this._getSelectedVideo(videos);
-            if (selectedVideo) {
-                const videoEl = this._createVideoElement(selectedVideo.url);
-                left.appendChild(videoEl);
-            } else {
-                if (img) {
-                    img.style.display = '';
-                    img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                    img.classList.add('empty-image-placeholder');
+            if (essenceLeft) essenceLeft.querySelectorAll('.essence-video').forEach(v => v.remove());
+            if (essenceImg) {
+                essenceImg.style.display = '';
+                if (typeof ImageHelpers !== 'undefined') {
+                    ImageHelpers.applyImageOrPlaceholder(essenceImg, essenceData.images);
                 }
             }
         }
     }
 
-    /**
-     * Essence 이미지 매핑 (image 모드)
-     */
-    initEssenceImages(images) {
-        const selectedImages = (images || [])
-            .filter(img => img.isSelected)
-            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
-
-        const applyImage = (element, image) => {
-            if (!element) return;
-            const img = element.querySelector('img');
-            if (!img) return;
-            if (image?.url) {
-                img.src = image.url;
-                img.classList.remove('empty-image-placeholder');
-            } else {
-                img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                img.classList.add('empty-image-placeholder');
-            }
-        };
-
-        applyImage(this.safeSelect('[data-essence-image-0]'), selectedImages[0]);
-        applyImage(this.safeSelect('[data-essence-image-1]'), selectedImages[1]);
-    }
+    // ============================================================================
+    // ⭐ SIGNATURE SECTION MAPPING
+    // ============================================================================
 
     /**
-     * Gallery 섹션 매핑
-     */
-    mapGallerySection() {
-        if (!this.isDataLoaded) return;
-
-        const galleryData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.gallery');
-        if (!galleryData) return;
-
-        const titleElement = this.safeSelect('[data-gallery-title]');
-        const imagesWrapper = this.safeSelect('[data-gallery-images]');
-
-        if (titleElement) {
-            const title = (galleryData.title !== undefined && galleryData.title !== '')
-                ? galleryData.title
-                : '갤러리 섹션 타이틀';
-            titleElement.textContent = title;
-        }
-
-        if (!imagesWrapper) return;
-
-        // 기존 video 제거 (모드 전환 시 cleanup)
-        const container = imagesWrapper.closest('.experience-container');
-        if (container) {
-            const existingVideo = container.querySelector('.gallery-video-container');
-            if (existingVideo) existingVideo.remove();
-        }
-        imagesWrapper.style.display = '';
-
-        const mediaType = galleryData.mediaType || 'image';
-
-        if (mediaType === 'video') {
-            const selectedVideo = this._getSelectedVideo(galleryData.videos);
-            imagesWrapper.style.display = 'none';
-
-            const videoWrapper = document.createElement('div');
-            videoWrapper.className = 'gallery-video-container';
-
-            if (selectedVideo) {
-                videoWrapper.appendChild(this._createVideoElement(selectedVideo.url));
-            } else {
-                const img = document.createElement('img');
-                img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                img.alt = '영상 없음';
-                img.classList.add('empty-image-placeholder');
-                videoWrapper.appendChild(img);
-            }
-
-            if (container) container.appendChild(videoWrapper);
-            return;
-        }
-
-        imagesWrapper.innerHTML = '';
-
-        const selectedImages = galleryData.images
-            ? galleryData.images.filter(img => img.isSelected).sort((a, b) => a.sortOrder - b.sortOrder)
-            : [];
-
-        if (selectedImages.length === 0) {
-            // 4개 placeholder
-            const createPlaceholderItem = () => {
-                const placeholderItem = document.createElement('div');
-                placeholderItem.className = 'experience-accordion-item visible';
-                const img = document.createElement('img');
-                img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                img.alt = 'No Image Available';
-                img.className = 'empty-image-placeholder';
-                img.loading = 'lazy';
-                const overlay = document.createElement('div');
-                overlay.className = 'experience-accordion-overlay';
-                overlay.innerHTML = '<h4>갤러리 섹션 설명</h4>';
-                placeholderItem.appendChild(img);
-                placeholderItem.appendChild(overlay);
-                return placeholderItem;
-            };
-
-            const leftAccordion = document.createElement('div');
-            leftAccordion.className = 'experience-accordion-left';
-            leftAccordion.appendChild(createPlaceholderItem());
-            leftAccordion.appendChild(createPlaceholderItem());
-
-            const rightAccordion = document.createElement('div');
-            rightAccordion.className = 'experience-accordion-right';
-            rightAccordion.appendChild(createPlaceholderItem());
-            rightAccordion.appendChild(createPlaceholderItem());
-
-            imagesWrapper.appendChild(leftAccordion);
-            imagesWrapper.appendChild(rightAccordion);
-        } else {
-            const midPoint = Math.ceil(selectedImages.length / 2);
-            const leftImages = selectedImages.slice(0, midPoint);
-            const rightImages = selectedImages.slice(midPoint);
-
-            const leftAccordion = document.createElement('div');
-            leftAccordion.className = 'experience-accordion-left';
-            leftImages.forEach(img => {
-                const description = img.description || '갤러리 섹션 설명';
-                const item = document.createElement('div');
-                item.className = 'experience-accordion-item visible';
-                item.innerHTML = `
-                    <img src="${img.url}" alt="${description}" loading="lazy">
-                    <div class="experience-accordion-overlay">
-                        <h4>${description}</h4>
-                    </div>
-                `;
-                leftAccordion.appendChild(item);
-            });
-
-            const rightAccordion = document.createElement('div');
-            rightAccordion.className = 'experience-accordion-right';
-            rightImages.forEach(img => {
-                const description = img.description || '갤러리 섹션 설명';
-                const item = document.createElement('div');
-                item.className = 'experience-accordion-item visible';
-                item.innerHTML = `
-                    <img src="${img.url}" alt="${description}" loading="lazy">
-                    <div class="experience-accordion-overlay">
-                        <h4>${description}</h4>
-                    </div>
-                `;
-                rightAccordion.appendChild(item);
-            });
-
-            imagesWrapper.appendChild(leftAccordion);
-            imagesWrapper.appendChild(rightAccordion);
-        }
-    }
-
-    /**
-     * Signature 섹션 매핑
+     * Signature Section 매핑 (특색 섹션)
      */
     mapSignatureSection() {
-        if (!this.isDataLoaded) return;
-
         const signatureData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.signature');
         if (!signatureData) return;
 
-        const slidesContainer = this.safeSelect('[data-signature-slides]');
-        if (!slidesContainer) return;
-
-        slidesContainer.innerHTML = '';
-
-        const images = signatureData.images
-            ? signatureData.images.filter(img => img.isSelected).sort((a, b) => a.sortOrder - b.sortOrder)
-            : [];
-
-        if (images.length > 0) {
-            images.forEach((img, index) => {
-                const slideElement = document.createElement('div');
-                slideElement.className = `signature-slide${index === 0 ? ' active' : ''}`;
-                slideElement.innerHTML = `
-                    <div class="signature-slide-image">
-                        <img src="${img.url}" alt="${img.description || ''}" loading="lazy">
-                    </div>
-                `;
-                slidesContainer.appendChild(slideElement);
-            });
-        } else {
-            // 이미지 없을 때 placeholder 슬라이드 생성
-            const slideElement = document.createElement('div');
-            slideElement.className = 'signature-slide active';
-            slideElement.innerHTML = `
-                <div class="signature-slide-image">
-                    <img src="" alt="특색 이미지" class="empty-image-placeholder">
-                </div>
-            `;
-            slidesContainer.appendChild(slideElement);
-
-            // Placeholder 적용
-            const placeholderImg = slideElement.querySelector('.empty-image-placeholder');
-            if (placeholderImg) {
-                ImageHelpers.applyPlaceholder(placeholderImg);
-            }
+        // 타이틀 매핑
+        const titleElement = this.safeSelect('[data-signature-title]');
+        if (titleElement) {
+            titleElement.textContent = this.sanitizeText(signatureData?.title, '시그니처 섹션 타이틀');
         }
 
-        if (typeof window.initSignatureSlider === 'function') {
-            window.initSignatureSlider();
+        // 설명 매핑
+        const descElement = this.safeSelect('[data-signature-description]');
+        if (descElement) {
+            descElement.innerHTML = this._formatTextWithLineBreaks(signatureData?.description, '특색 섹션 설명');
+        }
+
+        if (signatureData.mediaType === 'video') {
+            this.mapSignatureVideo(signatureData.videos);
+        } else {
+            // 메인 이미지 복원
+            const mainImg = this.safeSelect('[data-signature-main-img]');
+            if (mainImg) {
+                mainImg.style.display = '';
+                if (typeof ImageHelpers !== 'undefined') ImageHelpers.applyImageOrPlaceholder(mainImg, signatureData.images);
+            }
+
+            // 썸네일 복원
+            const thumbnailsContainer = this.safeSelect('.signature-thumbnails');
+            if (thumbnailsContainer) thumbnailsContainer.style.display = '';
+
+            // 영상 정리 및 인라인 스타일 초기화 (CSS display:none 복원)
+            const signatureRight = this.safeSelect('.signature-right');
+            if (signatureRight) {
+                signatureRight.querySelectorAll('.signature-video').forEach(v => v.remove());
+                signatureRight.style.display = '';
+                signatureRight.style.width = '';
+                signatureRight.style.height = '';
+            }
+
+            // isSelected가 true인 이미지만 필터링하고 sortOrder로 정렬
+            const selectedImages = signatureData.images && Array.isArray(signatureData.images)
+                ? signatureData.images
+                    .filter(img => img.isSelected === true)
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                : [];
+
+            // 썸네일 이미지들 매핑
+            this.mapSignatureThumbnails(selectedImages.slice(0, 4));
         }
     }
 
     /**
-     * Closing 섹션 매핑
+     * Signature Video 매핑
      */
-    mapClosingSection() {
-        if (!this.isDataLoaded) return;
+    mapSignatureVideo(videos) {
+        const mainImg = this.safeSelect('[data-signature-main-img]');
+        if (mainImg) mainImg.style.display = 'none';
 
-        const closingData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.closing');
-        if (!closingData) return;
+        const thumbnailsContainer = this.safeSelect('.signature-thumbnails');
+        if (thumbnailsContainer) thumbnailsContainer.style.display = 'none';
 
-        const closingSection = this.safeSelect('.index-closing');
-        const imgEl = this.safeSelect('[data-closing-image]');
+        const signatureRight = this.safeSelect('.signature-right');
+        if (!signatureRight) return;
 
-        // 기존 video 제거 (모드 전환 시 cleanup)
-        if (closingSection) {
-            const existingVideo = closingSection.querySelector('.closing-video');
-            if (existingVideo) existingVideo.remove();
-        }
+        // 모바일에서 display:none 처리된 signature-right를 영상 모드에서 강제 표시
+        signatureRight.style.display = 'block';
+        signatureRight.style.width = '100%';
+        signatureRight.style.height = '100vh';
 
-        const mediaType = closingData.mediaType || 'image';
+        signatureRight.querySelectorAll('.signature-video').forEach(v => v.remove());
 
-        if (mediaType === 'video') {
-            const selectedVideo = this._getSelectedVideo(closingData.videos);
-            if (imgEl) imgEl.style.display = 'none';
+        const videoUrl = this._getSelectedVideo(videos);
+        if (!videoUrl) return;
 
-            if (selectedVideo && closingSection) {
-                const videoEl = this._createVideoElement(selectedVideo.url);
-                videoEl.className = 'closing-video';
-                closingSection.insertBefore(videoEl, closingSection.firstChild);
-            } else if (imgEl) {
-                imgEl.style.display = '';
-                imgEl.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                imgEl.classList.add('empty-image-placeholder');
-            }
-        } else {
-            if (imgEl) imgEl.style.display = '';
-            // 이미지 매핑
-            const img = imgEl;
-            if (img) {
-                const selectedImages = (closingData.images || [])
-                    .filter(i => i.isSelected === true)
-                    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
+        const video = this._createVideoElement(videoUrl);
+        video.className = 'signature-video';
+        signatureRight.appendChild(video);
+    }
 
-                if (selectedImages[0]?.url) {
-                    img.src = selectedImages[0].url;
-                    img.classList.remove('empty-image-placeholder');
-                } else if (closingData.images?.[0]?.url) {
-                    img.src = closingData.images[0].url;
-                    img.classList.remove('empty-image-placeholder');
-                } else {
-                    img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                    img.classList.add('empty-image-placeholder');
-                    img.alt = 'No Image Available';
-                }
-            }
-        }
+    /**
+     * Signature 썸네일 이미지 매핑
+     */
+    mapSignatureThumbnails(images) {
+        const thumbnails = this.safeSelectAll('.signature-thumb');
 
-        // Logo 이미지 매핑
-        const logoImg = this.safeSelect('[data-closing-logo]');
-        if (logoImg) {
-            const logoImages = this.safeGet(this.data, 'homepage.images.0.logo');
-            if (logoImages && logoImages.length > 0 && logoImages[0]?.url) {
-                logoImg.src = logoImages[0].url;
-                logoImg.classList.remove('empty-image-placeholder');
+        thumbnails.forEach((thumb, index) => {
+            const img = thumb.querySelector('img');
+            if (!img) return;
+
+            if (images[index]) {
+                img.src = images[index].url;
+                img.alt = this.sanitizeText(images[index].description, `Signature Thumbnail ${index + 1}`);
+                img.classList.remove('empty-image-placeholder');
+                thumb.setAttribute('data-index', index);
             } else {
-                logoImg.src = ImageHelpers.EMPTY_IMAGE_SVG;
-                logoImg.classList.add('empty-image-placeholder');
+                // 이미지가 없을 경우 placeholder 적용
+                if (typeof ImageHelpers !== 'undefined') ImageHelpers.applyPlaceholder(img);
             }
+        });
+    }
+
+    // ============================================================================
+    // 🖼️ GALLERY SECTION MAPPING
+    // ============================================================================
+
+    /**
+     * Gallery Section 매핑 (갤러리 섹션)
+     */
+    mapGallerySection() {
+        const galleryData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.gallery');
+        if (!galleryData) return;
+
+        // 타이틀 매핑
+        const titleElement = this.safeSelect('[data-gallery-title]');
+        if (titleElement) {
+            titleElement.textContent = this.sanitizeText(galleryData?.title, '갤러리 타이틀');
         }
-    }
 
-    /**
-     * Property 정보 매핑 (이름, 영문명) - customFields 우선
-     */
-    mapPropertyInfo() {
-        if (!this.isDataLoaded) return;
+        // 설명 매핑
+        const descElement = this.safeSelect('[data-gallery-description]');
+        if (descElement) {
+            descElement.innerHTML = this._formatTextWithLineBreaks(galleryData?.description, '갤러리 설명');
+        }
 
-        const propertyName = this.getPropertyName();
-        const propertyNameEn = this.getPropertyNameEn();
+        // 갤러리 이미지 매핑
+        const sliderContainer = this.safeSelect('[data-gallery-slider]');
+        if (!sliderContainer) return;
 
-        // Map property name to all elements
-        this.safeSelectAll('.logo-text, .brand-title, [data-property-name]').forEach(el => {
-            el.textContent = propertyName;
-        });
+        const sliderWrapper = this.safeSelect('.gallery-slider-wrapper');
 
-        this.safeSelectAll('.logo-subtitle, .brand-subtitle, [data-property-name-en]').forEach(el => {
-            el.textContent = propertyNameEn;
-        });
-    }
-
-    // ============================================================================
-    // 🔄 TEMPLATE METHODS IMPLEMENTATION
-    // ============================================================================
-
-    /**
-     * Index 페이지 전체 매핑 실행
-     */
-    async mapPage() {
-        if (!this.isDataLoaded) {
+        if (galleryData.mediaType === 'video') {
+            // 모바일 transform !important CSS 덮어쓰기 위해 setProperty 사용
+            if (sliderWrapper) {
+                sliderWrapper.style.setProperty('transform', 'none', 'important');
+                sliderWrapper.style.setProperty('height', '60vh', 'important');
+                sliderWrapper.style.setProperty('min-height', '300px', 'important');
+                sliderWrapper.style.setProperty('overflow', 'hidden', 'important');
+            }
+            sliderContainer.innerHTML = '';
+            const videoUrl = this._getSelectedVideo(galleryData.videos);
+            if (videoUrl) {
+                const video = this._createVideoElement(videoUrl);
+                video.className = 'gallery-video';
+                sliderContainer.appendChild(video);
+            }
             return;
         }
 
-        // Index 페이지 섹션들 순차 매핑
-        this.mapPropertyInfo();
-        this.mapHeroSection();
-        this.mapRoomPreviewSection();
-        this.mapEssenceSection();
-        this.mapGallerySection();
-        this.mapSignatureSection();
-        this.mapClosingSection();
-        this.updateMetaTags();
-        this.reinitializeScrollAnimations();
+        // 이미지 모드: 인라인 스타일 초기화
+        if (sliderWrapper) {
+            sliderWrapper.style.removeProperty('transform');
+            sliderWrapper.style.removeProperty('height');
+            sliderWrapper.style.removeProperty('min-height');
+            sliderWrapper.style.removeProperty('overflow');
+        }
+
+        // ImageHelpers를 사용하여 선택된 이미지 필터링 및 정렬
+        const selectedImages = ImageHelpers.getSelectedImages(galleryData.images);
+
+        // 슬라이더 초기화
+        sliderContainer.innerHTML = '';
+
+        if (selectedImages.length === 0) {
+            // 이미지가 없을 경우 placeholder 아이템 추가
+            const item = document.createElement('div');
+            item.className = 'gallery-item landscape';
+
+            const imageWrapper = document.createElement('div');
+            imageWrapper.className = 'gallery-item-image';
+
+            const img = document.createElement('img');
+            if (typeof ImageHelpers !== 'undefined') {
+                ImageHelpers.applyPlaceholder(img);
+            }
+
+            const description = document.createElement('div');
+            description.className = 'gallery-item-description';
+            const descSpan = document.createElement('span');
+            descSpan.textContent = this.sanitizeText(null, '이미지 설명');
+            description.appendChild(descSpan);
+
+            imageWrapper.appendChild(img);
+            item.appendChild(imageWrapper);
+            item.appendChild(description);
+            sliderContainer.appendChild(item);
+            return;
+        }
+
+        // 이미지 생성
+        selectedImages.forEach((imgData, index) => {
+            const item = document.createElement('div');
+            item.className = 'gallery-item';
+
+            // 홀수(0,2,4...)는 가로, 짝수(1,3,5...)는 세로
+            if (index % 2 === 0) {
+                item.classList.add('landscape');
+            } else {
+                item.classList.add('portrait');
+            }
+
+            const imageWrapper = document.createElement('div');
+            imageWrapper.className = 'gallery-item-image';
+
+            const img = document.createElement('img');
+            img.src = imgData.url;
+            img.alt = this.sanitizeText(imgData.description, `Gallery Image ${index + 1}`);
+            img.loading = 'lazy';
+
+            const description = document.createElement('div');
+            description.className = 'gallery-item-description';
+            const descSpan = document.createElement('span');
+            descSpan.textContent = this.sanitizeText(imgData.description, '이미지 설명');
+            description.appendChild(descSpan);
+
+            imageWrapper.appendChild(img);
+            item.appendChild(imageWrapper);
+            item.appendChild(description);
+            sliderContainer.appendChild(item);
+        });
     }
+
+    // ============================================================================
+    // 🎬 CLOSING SECTION MAPPING
+    // ============================================================================
+
+    /**
+     * Closing Section 매핑 (마무리 섹션)
+     */
+    mapClosingSection() {
+        const closingData = this.safeGet(this.data, 'homepage.customFields.pages.index.sections.0.closing');
+        if (!closingData) return;
+
+        const bgImg = this.safeSelect('[data-closing-bg-img]');
+        const closingBg = this.safeSelect('.closing-background');
+
+        if (closingData.mediaType === 'video') {
+            if (bgImg) bgImg.style.display = 'none';
+            if (closingBg) {
+                closingBg.querySelectorAll('.closing-video').forEach(v => v.remove());
+                const videoUrl = this._getSelectedVideo(closingData.videos);
+                if (videoUrl) {
+                    const video = this._createVideoElement(videoUrl);
+                    video.className = 'closing-video';
+                    closingBg.appendChild(video);
+                }
+            }
+        } else {
+            if (closingBg) closingBg.querySelectorAll('.closing-video').forEach(v => v.remove());
+            if (bgImg) {
+                bgImg.style.display = '';
+                if (typeof ImageHelpers !== 'undefined') ImageHelpers.applyImageOrPlaceholder(bgImg, closingData.images);
+            }
+        }
+
+        // 설명 매핑
+        const descElement = this.safeSelect('[data-closing-description]');
+        if (descElement) {
+            descElement.innerHTML = this._formatTextWithLineBreaks(closingData?.description, '마무리 섹션 설명');
+        }
+
+        // 숙소 영문명 매핑 (customFields 우선)
+        const closingPropertyNameEn = this.getPropertyNameEn();
+        const closingTitle = this.safeSelect('[data-closing-title]');
+        if (closingTitle) {
+            closingTitle.textContent = closingPropertyNameEn;
+        }
+
+        // 버튼 클릭 이벤트 업데이트 - 첫 번째 객실/시설로 이동
+        this.updateClosingButtons();
+    }
+
+    /**
+     * Closing 섹션 버튼 업데이트 - 첫 번째 객실/시설로 이동
+     */
+    updateClosingButtons() {
+        this._updateButton('room', 'rooms');
+        this._updateButton('facility', 'property.facilities');
+    }
+
+    /**
+     * Closing 섹션의 버튼을 동적으로 업데이트하는 헬퍼 메서드
+     * @param {string} type - 버튼 타입 ('room' 또는 'facility')
+     * @param {string} dataPath - 데이터 경로
+     * @private
+     */
+    _updateButton(type, dataPath) {
+        const button = this.safeSelect(`.closing-btn[onclick*="${type}"]`);
+        if (!button) return;
+
+        const items = this.safeGet(this.data, dataPath) || [];
+        if (items.length > 0) {
+            // displayOrder로 정렬 후 첫 번째 아이템의 ID 가져오기
+            const sortedItems = [...items].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
+            const firstItemId = sortedItems[0]?.id;
+            if (firstItemId) {
+                button.onclick = () => navigateTo(type, firstItemId);
+            }
+        }
+    }
+}
+
+// ============================================================================
+// 🚀 INITIALIZATION
+// ============================================================================
+
+// 페이지 로드 시 자동 초기화
+if (typeof window !== 'undefined') {
+    window.addEventListener('DOMContentLoaded', async () => {
+        const mapper = new IndexMapper();
+        await mapper.initialize();
+    });
 }
 
 // ES6 모듈 및 글로벌 노출
@@ -714,28 +627,3 @@ if (typeof module !== 'undefined' && module.exports) {
 } else {
     window.IndexMapper = IndexMapper;
 }
-
-// 자동 초기화 및 window.baseMapper 등록
-(function() {
-    'use strict';
-
-    // 페이지 로드 완료 후 매퍼 초기화
-    function initMapper() {
-        // PreviewHandler가 이미 존재하면 초기화하지 않음 (PreviewHandler가 처리)
-        if (window.previewHandler) {
-            return;
-        }
-
-        // 일반 초기화 (JSON 파일 로드)
-        const mapper = new IndexMapper();
-        window.baseMapper = mapper;
-        mapper.initialize();
-    }
-
-    // DOMContentLoaded 이후에 초기화
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initMapper);
-    } else {
-        initMapper();
-    }
-})();

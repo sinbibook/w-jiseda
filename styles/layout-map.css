@@ -1,182 +1,149 @@
-/* ===========================
-   Layout Map Page Styles
-   =========================== */
+/* Layout Map Page Styles */
 
-/* ===========================
-   Hero Section
-   =========================== */
-.hero-section {
-    height: 100vh;
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
+.layout-map-section {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 80px 20px 150px;
+    background-color: transparent;
 }
 
-.hero-background {
+/* 제목 + 설명 (중앙) */
+.layout-map-intro {
+    text-align: center;
+    margin-bottom: 50px;
+}
+
+.layout-map-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-secondary);
+    margin-bottom: 30px;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+}
+
+.layout-map-description {
+    font-size: 1.125rem;
+    font-weight: 400;
+    color: #666;
+    line-height: 1.8;
+    letter-spacing: 0.01em;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* 이미지들 컨테이너 (수직 스택) */
+.layout-map-images-container {
+    display: flex;
+    flex-direction: column;
+    gap: 80px;
+}
+
+/* 각 이미지 아이템 */
+.layout-map-image-item {
+    transition: all 0.6s ease;
+}
+
+/* 이미지 래퍼 (테두리 효과 포함) */
+.layout-map-image-wrapper {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    margin-bottom: 30px;
+}
+
+.layout-map-image-wrapper::before {
+    content: '';
     position: absolute;
     top: 0;
     left: 0;
     width: 100%;
     height: 100%;
+    background: var(--color-secondary);
     z-index: 1;
 }
 
-.hero-background img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.layout-map-image-wrapper::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(100% - 4px);
+    height: calc(100% - 4px);
+    background: var(--color-primary);
+    z-index: 2;
 }
 
-/* ===========================
-   Main Container
-   =========================== */
-
-.layout-map-container {
-    position: relative;
-    z-index: 10;
-    margin: 0 auto;
-    max-width: 90%;
-    padding: 100px 40px;
-}
-
-/* ===========================
-   Intro Section
-   =========================== */
-
-.layout-map-intro {
-    text-align: center;
-    margin-bottom: 80px;
-    opacity: 0;
-    transform: translateY(40px);
-    transition: all 0.8s ease;
-}
-
-.layout-map-intro.animate {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.layout-map-title {
-    font-family: var(--font-ko-main);
-    font-size: 2.5rem;
-    font-weight: 600;
-    margin: 0 0 20px 0;
-    color: var(--color-secondary);
-    letter-spacing: -0.5px;
-}
-
-.layout-map-description {
-    font-family: var(--font-ko-sub);
-    font-size: 1.1rem;
-    color: #666;
-    margin: 0;
-    line-height: 1.8;
-    max-width: 700px;
-    margin: 0 auto;
-}
-
-/* ===========================
-   Layout Map Content
-   =========================== */
-
-.layout-map-content {
-    display: flex;
-    flex-direction: column;
-    gap: 40px;
-    margin-top: 40px;
-    max-width: 1000px;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-/* ===========================
-   Layout Map Item
-   =========================== */
-
-.layout-map-item {
-    width: 100%;
-    opacity: 0;
-    transform: translateY(40px);
-    transition: all 0.8s ease;
-}
-
-.layout-map-item.animate {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.layout-map-image {
+.layout-map-image-wrapper img {
+    display: block;
     width: 100%;
     height: auto;
-    object-fit: cover;
-    display: block;
-    border-radius: 12px;
-    min-height: 500px;
+    object-fit: contain;
+    padding: 12px;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 3;
 }
 
-/* ===========================
-   Layout Map Description Item
-   =========================== */
-
-.layout-map-description-item {
-    opacity: 0;
-    transform: translateY(40px);
-    transition: all 0.8s ease;
-    text-align: center;
-    padding: 0 20px;
-}
-
-.layout-map-description-item.animate {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.layout-map-description-item p {
-    font-family: var(--font-ko-sub);
-    font-size: 1rem;
-    color: #666;
-    margin: 0;
-    line-height: 1.8;
+/* 이미지 설명 */
+.layout-map-image-description {
+    font-size: 1.1rem;
     font-weight: 400;
+    color: #666;
+    line-height: 1.8;
+    letter-spacing: 0.01em;
+    margin: 0;
+    text-align: center;
+    width: 100%;
+    padding: 30px 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--color-secondary);
 }
 
-/* ===========================
-   Responsive Design
-   =========================== */
-
-@media (max-width: 1200px) {
-    .layout-map-container {
-        max-width: 100%;
-        padding: 80px 40px;
+/* Responsive adjustments */
+@media (max-width: 1024px) {
+    .layout-map-section {
+        padding: 60px 20px 180px;
     }
 
     .layout-map-title {
-        font-size: 2.2rem;
+        font-size: 1.75rem;
+    }
+
+    .layout-map-images-container {
+        gap: 60px;
+    }
+
+    .layout-map-image-wrapper {
+        height: 500px;
     }
 }
 
 @media (max-width: 768px) {
-    .layout-map-container {
-        max-width: 100%;
-        padding: 60px 25px;
+    .layout-map-section {
+        padding: 60px 20px 120px;
     }
 
     .layout-map-intro {
-        margin-bottom: 60px;
+        margin-bottom: 80px;
     }
 
     .layout-map-title {
-        font-size: 1.8rem;
+        font-size: 1.5rem;
+        margin-bottom: 20px;
     }
 
     .layout-map-description {
         font-size: 1rem;
     }
 
-    .layout-map-content {
-        gap: 50px;
+    .layout-map-images-container {
+        gap: 40px;
+    }
+
+    .layout-map-image-wrapper {
+        height: 350px;
+        margin-bottom: 20px;
     }
 
     .layout-map-image-description {
@@ -185,96 +152,29 @@
 }
 
 @media (max-width: 480px) {
-    .layout-map-container {
-        padding: 40px 15px;
+    .layout-map-section {
+        padding: 40px 20px 100px;
     }
 
     .layout-map-intro {
-        margin-bottom: 40px;
+        margin-bottom: 60px;
     }
 
     .layout-map-title {
-        font-size: 1.5rem;
+        font-size: 1.25rem;
+        margin-bottom: 15px;
     }
 
     .layout-map-description {
         font-size: 0.95rem;
     }
 
-    .layout-map-content {
-        gap: 40px;
+    .layout-map-images-container {
+        gap: 30px;
     }
 
-    .layout-map-image-description {
-        font-size: 0.9rem;
-    }
-}
-
-/* ===========================
-   Closing Banner Section
-   =========================== */
-
-.layout-closing {
-    position: relative;
-    width: 100%;
-    height: 500px;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.layout-closing-bg {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-}
-
-.layout-closing-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 2;
-}
-
-.layout-closing-content {
-    text-align: center;
-    padding: 2rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.layout-closing-content .closing-logo {
-    width: 200px !important;
-    height: auto !important;
-    object-fit: contain !important;
-    max-width: 200px;
-    z-index: 100 !important;
-    position: relative !important;
-    display: block !important;
-    margin: 0 auto !important;
-    opacity: 0;
-    transform: translateY(50px);
-    animation: logoFadeIn 1.5s ease-out 1s forwards;
-}
-
-@keyframes logoFadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(50px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
+    .layout-map-image-wrapper {
+        height: 250px;
+        margin-bottom: 15px;
     }
 }
