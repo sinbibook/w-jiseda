@@ -1,75 +1,209 @@
 /**
- * Main Page JavaScript - Scroll Animations
+ * Main Hero Slider - Clean Implementation
+ * 3초마다 이미지 전환, 프로그레스바 동기화
  */
 
-(function() {
-    'use strict';
+// 전역 변수로 interval 관리
+window._heroSliderInterval = null;
+let isTransitioning = false;
 
-    // Initialize scroll animations
-    function initScrollAnimations() {
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('animate');
-                }
-            });
-        }, {
-            threshold: 0.2,
-            rootMargin: '0px 0px -100px 0px'
-        });
+window.initHeroSlider = function initHeroSlider() {
+    const slider = document.querySelector('[data-hero-slider]');
+    if (!slider) return;
 
-        // Get all sections except the first one
-        const sections = document.querySelectorAll('section.main-content-fade-in');
+    const slides = Array.from(slider.querySelectorAll('.hero-slide'));
+    const currentSlideEl = document.querySelector('[data-current-slide]');
+    const totalSlidesEl = document.querySelector('[data-total-slides]');
+    const progressBar = document.querySelector('[data-hero-progress]');
+    const prevBtn = document.querySelector('.hero-nav-prev');
+    const nextBtn = document.querySelector('.hero-nav-next');
 
-        sections.forEach((section, index) => {
-            // Add scroll-animate class to elements that need animation
-            const imageHalves = section.querySelectorAll('.hero-image-half');
-            const textHalves = section.querySelectorAll('.hero-text-half');
-            const fullImages = section.querySelectorAll('.hero-bottom-section > img');
+    const SLIDE_DURATION = 3000; // 3초
+    let currentIndex = 0;
 
-            imageHalves.forEach(element => {
-                element.classList.add('scroll-animate');
-                observer.observe(element);
-            });
+    // 슬라이드가 없거나 1개만 있으면 중지
+    if (slides.length <= 1) {
+        if (slides.length === 1) {
+            slides[0].classList.add('active');
+            if (currentSlideEl) currentSlideEl.textContent = '01';
+            if (totalSlidesEl) totalSlidesEl.textContent = '01';
+        }
+        return;
+    }
 
-            textHalves.forEach(element => {
-                element.classList.add('scroll-animate');
-                observer.observe(element);
-            });
+    // 초기 설정
+    if (totalSlidesEl) {
+        totalSlidesEl.textContent = String(slides.length).padStart(2, '0');
+    }
 
-            fullImages.forEach(element => {
-                element.classList.add('scroll-animate');
-                observer.observe(element);
+    // 슬라이드 전환 함수
+    function goToSlide(index) {
+        if (isTransitioning) return;
+        isTransitioning = true;
+
+        // 이전 슬라이드 비활성화
+        const prevSlide = slides[currentIndex];
+        prevSlide.classList.remove('active');
+
+        // 새 슬라이드 활성화
+        currentIndex = index;
+        const newSlide = slides[currentIndex];
+        newSlide.classList.add('active');
+
+        // 새 슬라이드 줌인 시작
+        const newImg = newSlide.querySelector('img');
+        if (newImg) {
+            // 처음에 scale(1)로 설정 (트랜지션 없이)
+            newImg.style.transition = 'none';
+            newImg.style.transform = 'scale(1)';
+
+            // 다음 프레임에서 트랜지션 복원 및 줌인
+            const startZoom = () => {
+                requestAnimationFrame(() => {
+                    newImg.style.transition = 'transform 3s ease-out';
+                    requestAnimationFrame(() => {
+                        newImg.style.transform = 'scale(1.12)';
+                    });
+                });
+            };
+
+            // 이미지가 아직 로드 전이면 로드 후에 줌 시작
+            // (그리기 전에 줌이 진행되면 이미지가 나타나는 순간 튀어 보임)
+            if (newImg.complete && newImg.naturalWidth > 0) {
+                startZoom();
+            } else {
+                newImg.addEventListener('load', startZoom, { once: true });
+            }
+        }
+
+        // 이전 슬라이드 줌 리셋 (다음 사용을 위해)
+        setTimeout(() => {
+            const prevImg = prevSlide.querySelector('img');
+            if (prevImg && prevSlide !== newSlide) {
+                prevImg.style.transition = 'none';
+                prevImg.style.transform = 'scale(1)';
+                requestAnimationFrame(() => {
+                    prevImg.style.transition = 'transform 3s ease-out';
+                });
+            }
+        }, 500);
+
+        // 숫자 업데이트
+        if (currentSlideEl) {
+            currentSlideEl.textContent = String(currentIndex + 1).padStart(2, '0');
+        }
+
+        // 프로그레스바 리셋 및 시작
+        resetProgressBar();
+
+        // 트랜지션 종료 후 플래그 리셋
+        setTimeout(() => {
+            isTransitioning = false;
+        }, 600);
+    }
+
+    // 프로그레스바 리셋
+    function resetProgressBar() {
+        if (!progressBar) return;
+
+        // 즉시 리셋
+        progressBar.style.transition = 'none';
+        progressBar.style.width = '0';
+
+        // 다음 프레임에서 애니메이션 시작
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                progressBar.style.transition = `width ${SLIDE_DURATION}ms linear`;
+                progressBar.style.width = '100%';
             });
         });
     }
 
-    // Scroll to next section function
-    function scrollToNextSection() {
-        const nextSection = document.querySelector('.location-info-section');
+    // 다음 슬라이드
+    function nextSlide() {
+        if (isTransitioning) return;
+        const nextIndex = (currentIndex + 1) % slides.length;
+        goToSlide(nextIndex);
+    }
 
-        if (nextSection) {
-            const targetPosition = nextSection.offsetTop;
-            window.scrollTo({
-                top: targetPosition,
-                behavior: 'smooth'
-            });
+    // 이전 슬라이드
+    function prevSlide() {
+        if (isTransitioning) return;
+        const prevIndex = (currentIndex - 1 + slides.length) % slides.length;
+        goToSlide(prevIndex);
+    }
+
+    // 자동 재생 시작
+    function startAutoPlay() {
+        stopAutoPlay(); // 기존 인터벌 정리
+        window._heroSliderInterval = setInterval(nextSlide, SLIDE_DURATION);
+    }
+
+    // 자동 재생 중지
+    function stopAutoPlay() {
+        if (window._heroSliderInterval) {
+            clearInterval(window._heroSliderInterval);
+            window._heroSliderInterval = null;
         }
     }
 
-    // Make functions globally available
-    window.scrollToNextSection = scrollToNextSection;
-    window.initScrollAnimations = initScrollAnimations;
+    // 버튼 이벤트
+    if (nextBtn) {
+        nextBtn.addEventListener('click', () => {
+            if (!isTransitioning) {
+                stopAutoPlay();
+                nextSlide();
+                setTimeout(() => {
+                    startAutoPlay();
+                }, 100);
+            }
+        });
+    }
 
-    // Initialize when DOM is ready
-    document.addEventListener('DOMContentLoaded', async function() {
-        initScrollAnimations();
+    if (prevBtn) {
+        prevBtn.addEventListener('click', () => {
+            if (!isTransitioning) {
+                stopAutoPlay();
+                prevSlide();
+                setTimeout(() => {
+                    startAutoPlay();
+                }, 100);
+            }
+        });
+    }
 
-        // Initialize MainMapper for data mapping
-        if (typeof MainMapper !== 'undefined') {
-            const mainMapper = new MainMapper();
-            await mainMapper.initialize(); // initialize()가 자동으로 mapPage() 호출
-        }
+    // 초기화
+    slides.forEach(slide => slide.classList.remove('active'));
+    goToSlide(0);
+    startAutoPlay();
+};
+
+// 디테일 슬라이더 (룸 디테일용)
+
+// Intersection Observer for animations
+function initAnimations() {
+    const animatedElements = document.querySelectorAll('.animate-element:not(.animate)');
+
+    if (!animatedElements.length) return;
+
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('animate');
+            }
+        });
+    }, {
+        threshold: 0.2,
+        rootMargin: '0px 0px -50px 0px'
     });
 
-})();
+    animatedElements.forEach(element => {
+        observer.observe(element);
+    });
+}
+
+// 페이지 로드 시 초기화
+document.addEventListener('DOMContentLoaded', () => {
+    initHeroSlider();
+    initAnimations();
+});

@@ -13,239 +13,265 @@ class MainMapper extends BaseDataMapper {
     // ============================================================================
 
     /**
-     * Main 페이지 Hero 섹션 매핑 (텍스트 + 슬라이더)
+     * Hero 슬라이더 이미지 매핑
+     * homepage.customFields.pages.main.sections[0].hero.images → [data-hero-slider]
      */
-    mapMainHeroSection() {
-        if (!this.isDataLoaded || !this.data.property) return;
-
-        // Hero 텍스트 매핑
-        this.mapMainHeroText();
-
-        // Hero 슬라이더 이미지 매핑
-        this.mapMainHeroSlider();
-    }
-
-    /**
-     * Main 페이지 Hero 텍스트만 매핑 (제목, 설명)
-     */
-    mapMainHeroText() {
-        if (!this.isDataLoaded || !this.data.property) return;
-
-
-        // main 페이지의 hero 데이터 가져오기
-        const mainHeroData = this.safeGet(this.data, 'homepage.customFields.pages.main.sections.0.hero');
-
-        // data-main-title 매핑
-        const mainTitleElement = this.safeSelect('[data-main-title]');
-        if (mainTitleElement && mainHeroData && mainHeroData.title !== undefined) {
-            mainTitleElement.textContent = mainHeroData.title;
-        }
-
-        // data-main-description 매핑
-        const mainDescriptionElement = this.safeSelect('[data-main-description]');
-        if (mainDescriptionElement && mainHeroData && mainHeroData.description !== undefined) {
-            mainDescriptionElement.innerHTML = mainHeroData.description.replace(/\n/g, '<br>');
-        }
-
-        // 펜션 이름 매핑 - main 페이지의 hero.title 사용
-        const propertyNameElement = this.safeSelect('[data-main-property-name]');
-        if (propertyNameElement && mainHeroData && mainHeroData.title !== undefined) {
-            propertyNameElement.textContent = mainHeroData.title;
-        }
-
-        // Hero 설명 매핑 - main 페이지의 hero.description 사용
-        const heroDescriptionElement = this.safeSelect('[data-main-hero-description]');
-        if (heroDescriptionElement && mainHeroData && mainHeroData.description !== undefined) {
-            heroDescriptionElement.innerHTML = mainHeroData.description.replace(/\n/g, '<br>');
-        }
-    }
-
-    /**
-     * Main 페이지 Hero 이미지 매핑 (단일 배경 이미지)
-     */
-    mapMainHeroSlider() {
+    mapHeroSlider() {
         if (!this.isDataLoaded) return;
 
-        // main.html 페이지의 hero_section 데이터 가져오기
         const heroData = this.safeGet(this.data, 'homepage.customFields.pages.main.sections.0.hero');
+        const sliderContainer = this.safeSelect('[data-hero-slider]');
 
-        // 단일 hero 배경 이미지 매핑
-        const heroImage = this.safeSelect('[data-customfield-main-hero-image-0]');
+        if (!sliderContainer) return;
 
-        if (!heroImage) return;
+        // 기존 슬라이드 제거
+        sliderContainer.innerHTML = '';
 
-        // 이미지 데이터 확인 및 필터링
-        const hasImages = heroData && heroData.images && heroData.images.length > 0;
-        const selectedImages = hasImages
-            ? heroData.images.filter(img => img.isSelected).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
-            : [];
+        // ImageHelpers를 사용하여 선택된 이미지 필터링 및 정렬
+        const selectedImages = ImageHelpers.getSelectedImages(heroData?.images);
 
-        // 선택된 이미지가 없으면 placeholder 표시
         if (selectedImages.length === 0) {
-            ImageHelpers.applyPlaceholder(heroImage);
-        } else {
-            // 첫 번째 선택된 이미지 사용
-            heroImage.src = selectedImages[0].url;
-            heroImage.alt = selectedImages[0].description || selectedImages[0].title || 'Hero Image';
-            heroImage.classList.remove('empty-image-placeholder');
-        }
-
-        // main.html은 단일 hero 배경 이미지 방식 (슬라이더 없음)
-    }
-
-    /**
-     * Main 페이지 콘텐츠 섹션 동적 생성
-     */
-    mapMainContentSections() {
-        if (!this.isDataLoaded) return;
-
-        // JSON의 about 섹션 데이터 가져오기
-        const aboutSections = this.safeGet(this.data, 'homepage.customFields.pages.main.sections.0.about');
-
-        if (!aboutSections || !Array.isArray(aboutSections) || aboutSections.length === 0) {
+            // 이미지 없으면 placeholder 슬라이드 생성
+            const slide = document.createElement('div');
+            slide.className = 'hero-slide active';
+            const img = document.createElement('img');
+            ImageHelpers.applyPlaceholder(img);
+            slide.appendChild(img);
+            sliderContainer.appendChild(slide);
             return;
         }
 
-        // 기존 하드코딩된 .main-content-wrapper 찾기 또는 생성
-        let contentWrapper = document.querySelector('.main-content-wrapper');
+        // 이미지 슬라이드 생성
+        selectedImages.forEach((imgData, index) => {
+            const slide = document.createElement('div');
+            slide.className = 'hero-slide';
+            if (index === 0) slide.classList.add('active');
 
-        if (!contentWrapper) {
-            // location-info-section 다음에 wrapper 삽입
-            const locationSection = document.querySelector('.location-info-section');
-            if (locationSection) {
-                contentWrapper = document.createElement('div');
-                contentWrapper.className = 'main-content-wrapper';
-                locationSection.parentNode.insertBefore(contentWrapper, locationSection.nextSibling);
-            }
-        } else {
-            // 기존 하드코딩된 섹션들 제거
-            contentWrapper.innerHTML = '';
+            const img = document.createElement('img');
+            img.src = imgData.url;
+            img.alt = this.sanitizeText(imgData.description, `메인 이미지 ${index + 1}`);
+            img.loading = index === 0 ? 'eager' : 'lazy';
+
+            slide.appendChild(img);
+            sliderContainer.appendChild(slide);
+        });
+
+        // 네비게이션 총 개수 업데이트
+        const totalSlides = document.querySelector('[data-total-slides]');
+        if (totalSlides) {
+            totalSlides.textContent = String(selectedImages.length).padStart(2, '0');
+        }
+    }
+
+    /**
+     * About 섹션 매핑 (제목 + 설명)
+     * customFields.pages.main.sections[0].hero.title → [data-main-about-title]
+     * customFields.pages.main.sections[0].hero.description → [data-main-about-description]
+     */
+    mapAboutSection() {
+        if (!this.isDataLoaded) return;
+
+        const heroData = this.safeGet(this.data, 'homepage.customFields.pages.main.sections.0.hero');
+
+        // About 제목 - customFields hero.title 사용
+        const aboutTitle = this.safeSelect('[data-main-about-title]');
+        if (aboutTitle) {
+            aboutTitle.textContent = this.sanitizeText(heroData?.title, '소개 페이지 히어로 타이틀');
         }
 
-        if (!contentWrapper) return;
+        // About 설명 - customFields hero.description 사용
+        const aboutDescription = this.safeSelect('[data-main-about-description]');
+        if (aboutDescription) {
+            aboutDescription.innerHTML = this._formatTextWithLineBreaks(heroData?.description, '소개 페이지 히어로 설명');
+        }
+    }
 
-        // DocumentFragment 사용으로 DOM 조작 최적화
-        const fragment = document.createDocumentFragment();
+    /**
+     * Marquee 섹션 매핑 (customFields 우선)
+     * customFields.property.nameEn → [data-marquee-property-name] 내부 span들 (uppercase)
+     */
+    mapMarqueeSection() {
+        if (!this.isDataLoaded) return;
 
-        aboutSections.forEach((aboutSection, index) => {
-            const selectedImages = aboutSection.images
-                ? aboutSection.images.filter(img => img.isSelected).sort((a, b) => a.sortOrder - b.sortOrder)
-                : [];
+        const marqueeContainer = this.safeSelect('[data-marquee-property-name]');
+        if (!marqueeContainer) return;
 
-            // 섹션 1: 텍스트 + 이미지 반반 섹션
-            const textImageSection = this.createTextImageSection(aboutSection, selectedImages[0], index);
-            fragment.appendChild(textImageSection);
+        // 기존 span 제거
+        marqueeContainer.innerHTML = '';
 
-            // 섹션 2: 단일 이미지 섹션
-            if (selectedImages[1]) {
-                const singleImageSection = this.createSingleImageSection(selectedImages[1]);
-                fragment.appendChild(singleImageSection);
+        // 5개의 span 생성 (customFields 우선)
+        const nameEnUpper = this.getPropertyNameEn().toUpperCase();
+
+        for (let i = 0; i < 5; i++) {
+            const span = document.createElement('span');
+            span.textContent = nameEnUpper;
+            marqueeContainer.appendChild(span);
+        }
+    }
+
+    /**
+     * Full Banner 섹션 매핑 (customFields 우선)
+     * customFields.property.nameEn → [data-main-banner-title]
+     * customFields.property.images (property_exterior) → [data-main-banner-bg] 배경 이미지
+     */
+    mapFullBanner() {
+        if (!this.isDataLoaded) return;
+
+        // 배너 타이틀 매핑 (customFields 우선)
+        const bannerTitle = this.safeSelect('[data-main-banner-title]');
+        if (bannerTitle) {
+            bannerTitle.textContent = this.getPropertyNameEn().toUpperCase();
+        }
+
+        // 배너 배경 이미지 매핑 (customFields 우선)
+        const bannerBg = this.safeSelect('[data-main-banner-bg]');
+        if (!bannerBg) return;
+
+        // customFields에서 property_exterior 카테고리 이미지 가져오기
+        const exteriorImages = this.getPropertyImages('property_exterior');
+
+        if (exteriorImages.length > 0) {
+            bannerBg.style.backgroundImage = `url('${exteriorImages[0].url}')`;
+        } else {
+            bannerBg.style.backgroundImage = `url('${ImageHelpers.EMPTY_IMAGE_WITH_ICON}')`;
+        }
+    }
+
+    /**
+     * Introduction 섹션 매핑 (동적 블록 생성)
+     * homepage.customFields.pages.main.sections[0].about[] → .intro-section
+     * 첫 번째 블록은 hero.title/description 사용, 나머지는 about[] 사용
+     */
+    mapIntroductionSection() {
+        const introContainer = document.querySelector('.intro-section');
+        if (!introContainer) return;
+
+        // 기존 블록 제거
+        introContainer.innerHTML = '';
+
+        // JSON 데이터에서 about 섹션 가져오기 (배열)
+        const aboutData = this.safeGet(this.data, 'homepage.customFields.pages.main.sections.0.about');
+
+        // about 배열이 있으면 사용, 없으면 빈 배열
+        const blocks = (aboutData && Array.isArray(aboutData)) ? aboutData : [];
+
+        // 소개 블록이 없으면 영역째 숨긴다 (빈 블록 높이만큼 여백이 생기지 않도록)
+        // 이때 글이 배너의 원형 사진(배너 위로 튀어나온다)에 붙지 않도록 no-intro 로 아래 여백을 준다
+        introContainer.style.display = blocks.length === 0 ? 'none' : '';
+        introContainer.closest('.main-about-section')?.classList.toggle('no-intro', blocks.length === 0);
+        if (blocks.length === 0) return;
+
+        // 블록 생성 (sortOrder로 정렬)
+        blocks
+            .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0))
+            .forEach((block) => {
+                const blockElement = this.createIntroBlock(block);
+                introContainer.appendChild(blockElement);
+            });
+
+        // 동적으로 생성된 요소들에 애니메이션 초기화
+        this.initializeIntroAnimations();
+    }
+
+    /**
+     * 동적으로 생성된 intro 요소들에 애니메이션 적용
+     */
+    initializeIntroAnimations() {
+        // IntersectionObserver 설정
+        const observerOptions = {
+            root: null,
+            rootMargin: '0px',
+            threshold: 0.1
+        };
+
+        // Observer 콜백
+        const observerCallback = (entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('animate');
+                    observer.unobserve(entry.target);
+                }
+            });
+        };
+
+        // Observer 생성
+        const observer = new IntersectionObserver(observerCallback, observerOptions);
+
+        // intro-block 내부 요소들 선택하여 관찰
+        const elements = document.querySelectorAll('.intro-block-image, .intro-block-content');
+        elements.forEach(element => {
+            // 이미 뷰포트에 있는지 확인
+            const rect = element.getBoundingClientRect();
+            const isInViewport = rect.top < window.innerHeight && rect.bottom >= 0;
+
+            if (isInViewport) {
+                // 이미 뷰포트에 있으면 바로 애니메이션
+                setTimeout(() => {
+                    element.classList.add('animate');
+                }, 100);
+            } else {
+                // 그렇지 않으면 관찰 시작
+                observer.observe(element);
             }
         });
 
-        contentWrapper.appendChild(fragment);
-    }
+        // 순차적 애니메이션을 위한 딜레이 설정
+        const introBlocks = document.querySelectorAll('.intro-block');
+        introBlocks.forEach((block, index) => {
+            const image = block.querySelector('.intro-block-image');
+            const content = block.querySelector('.intro-block-content');
 
-
-
-
-    /**
-     * 텍스트 + 이미지 섹션 생성 (반반 나눠진 레이아웃)
-     */
-    createTextImageSection(aboutSection, image, index) {
-        const section = document.createElement('section');
-        section.className = 'main-content-fade-in';
-
-        const title = aboutSection.title || '';
-        const description = aboutSection.description || '';
-        // customFields에서 영문명 우선 가져오기
-        const propertyNameEn = this.getPropertyNameEn();
-
-        // Property name element
-        const propertyNameDiv = document.createElement('div');
-        propertyNameDiv.className = 'gallery-property-english-name';
-        propertyNameDiv.setAttribute('data-property-name-en', '');
-        propertyNameDiv.textContent = propertyNameEn;
-
-        // Hero bottom section
-        const heroBottomSection = document.createElement('div');
-        heroBottomSection.className = 'hero-bottom-section';
-
-        // Image half
-        const heroImageHalf = document.createElement('div');
-        heroImageHalf.className = 'hero-image-half';
-
-        const img = document.createElement('img');
-        if (image?.url) {
-            img.src = image.url;
-            img.alt = image.description || title || '메인 히어로 이미지';
-        } else {
-            img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-            img.alt = 'No Image Available';
-            img.className = 'empty-image-placeholder';
-        }
-
-        heroImageHalf.appendChild(img);
-
-        // Text half
-        const heroTextHalf = document.createElement('div');
-        heroTextHalf.className = 'hero-text-half';
-
-        const heroTextContent = document.createElement('div');
-        heroTextContent.className = 'hero-text-content';
-
-        const h3 = document.createElement('h3');
-        h3.className = 'hero-sub-title';
-        h3.textContent = title;
-
-        const p = document.createElement('p');
-        p.className = 'hero-sub-description';
-        p.textContent = description;
-
-        heroTextContent.appendChild(h3);
-        heroTextContent.appendChild(p);
-        heroTextHalf.appendChild(heroTextContent);
-
-        // 짝수 인덱스: 이미지 왼쪽, 텍스트 오른쪽
-        // 홀수 인덱스: 텍스트 왼쪽, 이미지 오른쪽
-        if (index % 2 === 0) {
-            heroBottomSection.appendChild(heroImageHalf);
-            heroBottomSection.appendChild(heroTextHalf);
-        } else {
-            heroBottomSection.appendChild(heroTextHalf);
-            heroBottomSection.appendChild(heroImageHalf);
-        }
-
-        section.appendChild(propertyNameDiv);
-        section.appendChild(heroBottomSection);
-
-        return section;
+            if (image) {
+                image.style.transitionDelay = `${index * 0.1}s`;
+            }
+            if (content) {
+                content.style.transitionDelay = `${index * 0.1 + 0.2}s`;
+            }
+        });
     }
 
     /**
-     * 단일 이미지 섹션 생성
+     * Introduction 블록 생성 헬퍼 함수
      */
-    createSingleImageSection(image) {
-        const section = document.createElement('section');
-        section.className = 'main-content-fade-in';
+    createIntroBlock(block) {
+        const introBlock = document.createElement('div');
+        introBlock.className = 'intro-block';
 
-        const heroBottomSection = document.createElement('div');
-        heroBottomSection.className = 'hero-bottom-section';
+        // 이미지 생성 (animate-element 클래스 추가하여 스크롤 애니메이션 적용)
+        const imageDiv = document.createElement('div');
+        imageDiv.className = 'intro-block-image animate-element';
 
         const img = document.createElement('img');
-        if (image?.url) {
-            img.src = image.url;
-            img.alt = image.description || '메인 히어로 이미지';
-        } else {
-            img.src = ImageHelpers.EMPTY_IMAGE_SVG;
-            img.alt = 'No Image Available';
-            img.className = 'empty-image-placeholder';
-        }
+        img.loading = 'lazy';
 
-        heroBottomSection.appendChild(img);
-        section.appendChild(heroBottomSection);
+        // ImageHelpers를 사용하여 선택된 이미지 적용 또는 placeholder
+        ImageHelpers.applyImageOrPlaceholder(img, block.images);
 
-        return section;
+        imageDiv.appendChild(img);
+
+        // 텍스트 컨텐츠 래퍼 생성 (animate-element 클래스 추가하여 스크롤 애니메이션 적용)
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'intro-block-content animate-element';
+
+        // 제목 생성
+        const title = document.createElement('h2');
+        title.className = 'intro-block-title';
+        title.textContent = this.sanitizeText(block.title, '소개 블록 제목');
+
+        // 설명 생성
+        const description = document.createElement('p');
+        description.className = 'intro-block-description';
+        description.innerHTML = this._formatTextWithLineBreaks(block.description, '소개 블록 설명');
+
+        // 컨텐츠에 추가
+        contentDiv.appendChild(title);
+        contentDiv.appendChild(description);
+
+        // 블록에 추가
+        introBlock.appendChild(imageDiv);
+        introBlock.appendChild(contentDiv);
+
+        return introBlock;
     }
 
     // ============================================================================
@@ -253,7 +279,7 @@ class MainMapper extends BaseDataMapper {
     // ============================================================================
 
     /**
-     * Main 페이지 전체 매핑 실행 (base-mapper.js에서 자동 호출)
+     * Main 페이지 전체 매핑 실행
      */
     async mapPage() {
         if (!this.isDataLoaded) {
@@ -262,11 +288,55 @@ class MainMapper extends BaseDataMapper {
         }
 
         // Main 페이지 섹션들 순차 매핑
-        this.mapMainHeroSection();
-        this.mapMainContentSections();
+        this.mapHeroSlider();
+        this.mapAboutSection();
+        this.mapMarqueeSection();
+        this.mapFullBanner();
+        this.mapIntroductionSection();
+
+        // 메타 태그 업데이트
         this.updateMetaTags();
+
+        // 슬라이더 재초기화
+        this.reinitializeSlider();
+
+        // 스크롤 애니메이션 재초기화
         this.reinitializeScrollAnimations();
     }
+
+    /**
+     * 스크롤 애니메이션 재초기화
+     * 동적으로 생성된 요소들에 대해 새 옵저버 설정
+     */
+    reinitializeScrollAnimations() {
+        // main.js의 initScrollAnimations() 함수 호출하여 새 요소들 옵저버 등록
+        if (typeof window.initScrollAnimations === 'function') {
+            window.initScrollAnimations();
+        }
+    }
+
+    /**
+     * 슬라이더 재초기화
+     * main.js의 initHeroSlider 함수 호출
+     */
+    reinitializeSlider() {
+        // main.js의 initHeroSlider 함수 호출
+        if (typeof window.initHeroSlider === 'function') {
+            window.initHeroSlider();
+        }
+    }
+}
+
+// ============================================================================
+// 🚀 INITIALIZATION
+// ============================================================================
+
+// 페이지 로드 시 자동 초기화
+if (typeof window !== 'undefined') {
+    window.addEventListener('DOMContentLoaded', async () => {
+        const mapper = new MainMapper();
+        await mapper.initialize();
+    });
 }
 
 // ES6 모듈 및 글로벌 노출
@@ -275,30 +345,3 @@ if (typeof module !== 'undefined' && module.exports) {
 } else {
     window.MainMapper = MainMapper;
 }
-
-// 자동 초기화 및 window.baseMapper 등록
-(function() {
-    'use strict';
-
-    // 페이지 로드 완료 후 매퍼 초기화
-    function initMapper() {
-        // PreviewHandler가 이미 존재하면 초기화하지 않음 (PreviewHandler가 처리)
-        if (window.previewHandler) {
-            console.log('✅ PreviewHandler detected, skipping auto-initialization');
-            return;
-        }
-
-        // 일반 초기화 (JSON 파일 로드)
-        const mapper = new MainMapper();
-        window.baseMapper = mapper;
-        mapper.initialize();
-        console.log('✅ MainMapper initialized');
-    }
-
-    // DOMContentLoaded 이후에 초기화
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initMapper);
-    } else {
-        initMapper();
-    }
-})();

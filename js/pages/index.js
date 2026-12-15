@@ -1,1164 +1,1001 @@
 /**
- * Index Page - With Hero Slider and Room Tabs
+ * Hero Slider with Zoom Animation
  */
-
-(function() {
-    'use strict';
-
-    // Hero Slider with Navigation and Touch Support
-    function initHeroSlider(skipDelay = false) {
-        const slides = document.querySelectorAll('.hero-slide');
-        const currentNum = document.querySelector('.hero-slider-current');
-        const totalNum = document.querySelector('.hero-slider-total');
-        const progressFill = document.querySelector('.hero-slider-line-fill');
-        const prevButton = document.querySelector('#hero-prev');
-        const nextButton = document.querySelector('#hero-next');
-        const sliderElement = document.querySelector('#hero-slider') || document.querySelector('.hero-slider');
-
-        if (slides.length === 0) return;
-
-        let currentSlide = 0;
-        const slideInterval = 5000; // 5초마다 전환
-        const totalSlides = slides.length;
-        let autoSlideTimer = null;
-        let isTransitioning = false;
-
-        // Touch/Drag state
-        let isDragging = false;
-        let startX = 0;
-        let currentX = 0;
-
-        // Update total number
-        if (totalNum) {
-            totalNum.textContent = String(totalSlides).padStart(2, '0');
-        }
-
-        function updateProgress() {
-            if (currentNum) {
-                currentNum.textContent = String(currentSlide + 1).padStart(2, '0');
-            }
-            // Reset progress bar to 0 and animate to 100%
-            if (progressFill) {
-                progressFill.style.transition = 'none';
-                progressFill.style.width = '0%';
-
-                setTimeout(() => {
-                    progressFill.style.transition = `width ${slideInterval}ms linear`;
-                    progressFill.style.width = '100%';
-                }, 50);
-            }
-        }
-
-        function goToSlide(index) {
-            if (isTransitioning) return;
-
-            isTransitioning = true;
-
-            // 현재 슬라이드 숨기기
-            slides[currentSlide].classList.remove('active');
-
-            // 다음 슬라이드 계산
-            currentSlide = (index + totalSlides) % totalSlides;
-
-            // 다음 슬라이드 보이기
-            slides[currentSlide].classList.add('active');
-
-            // Update progress bar
-            updateProgress();
-
-            // Reset auto-slide timer
-            resetAutoSlide();
-
-            // Reset transitioning flag
-            setTimeout(() => {
-                isTransitioning = false;
-            }, 300);
-        }
-
-        function nextSlide() {
-            goToSlide(currentSlide + 1);
-        }
-
-        function prevSlide() {
-            goToSlide(currentSlide - 1);
-        }
-
-        function resetAutoSlide() {
-            if (autoSlideTimer) {
-                clearInterval(autoSlideTimer);
-            }
-            autoSlideTimer = setInterval(nextSlide, slideInterval);
-        }
-
-        // Touch and Mouse Events
-        function getClientX(e) {
-            return e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
-        }
-
-        function handleStart(e) {
-            if (isTransitioning) return;
-
-            isDragging = true;
-            startX = getClientX(e);
-            currentX = startX;
-
-            // Pause auto-slide during interaction
-            if (autoSlideTimer) {
-                clearInterval(autoSlideTimer);
-            }
-
-            e.preventDefault();
-        }
-
-        function handleMove(e) {
-            if (!isDragging || isTransitioning) return;
-            currentX = getClientX(e);
-            e.preventDefault();
-        }
-
-        function handleEnd(e) {
-            if (!isDragging || isTransitioning) return;
-
-            isDragging = false;
-            const deltaX = currentX - startX;
-            const threshold = 50; // 최소 드래그 거리
-
-            if (Math.abs(deltaX) > threshold) {
-                if (deltaX > 0) {
-                    // 오른쪽으로 스와이프 - 이전 슬라이드
-                    prevSlide();
-                } else {
-                    // 왼쪽으로 스와이프 - 다음 슬라이드
-                    nextSlide();
-                }
-            } else {
-                // 충분히 움직이지 않았으면 자동 슬라이드 재시작
-                resetAutoSlide();
-            }
-        }
-
-        // Button Navigation
-        if (prevButton) {
-            prevButton.addEventListener('click', (e) => {
-                e.preventDefault();
-                prevSlide();
-            });
-        }
-
-        if (nextButton) {
-            nextButton.addEventListener('click', (e) => {
-                e.preventDefault();
-                nextSlide();
-            });
-        }
-
-        // Touch Events
-        if (sliderElement) {
-            sliderElement.addEventListener('touchstart', handleStart, { passive: false });
-            sliderElement.addEventListener('touchmove', handleMove, { passive: false });
-            sliderElement.addEventListener('touchend', handleEnd, { passive: false });
-
-            // Mouse Events (for desktop)
-            sliderElement.addEventListener('mousedown', handleStart);
-            sliderElement.addEventListener('mousemove', handleMove);
-            sliderElement.addEventListener('mouseup', handleEnd);
-            sliderElement.addEventListener('mouseleave', handleEnd);
-        }
-
-        // Initialize progress
-        updateProgress();
-
-        // 자동 슬라이드 시작 - 파라미터에 따라 다르게 처리
-        const startDelay = skipDelay ? 0 : 5000; // skipDelay가 true면 즉시, 아니면 5초 후
-
-        setTimeout(() => {
-            resetAutoSlide();
-        }, startDelay);
+class HeroSlider {
+    constructor() {
+        this.currentSlide = 0;
+        this.totalSlides = 0;
+        this.slideDuration = 4000; // 4초
+        this.slides = [];
+        this.progressFill = null;
+        this.sliderContainer = null;
+        this.autoSlideInterval = null;
     }
 
-    // Expose to window for data mapper
-    window.initHeroSlider = initHeroSlider;
-    window.initRoomImageSlider = initRoomImageSlider;
-    window.initRoomPreviewAnimation = initRoomPreviewAnimation;
-    window.initSignatureSlider = initSignatureSlider;
+    init() {
+        this.sliderContainer = document.querySelector('[data-hero-slider]');
+        this.progressFill = document.querySelector('[data-hero-progress]');
 
-    // Room Image Slider
-    function initRoomImageSlider() {
-        const sliders = document.querySelectorAll('.room-image-slider');
+        if (!this.sliderContainer) return;
 
-        sliders.forEach(slider => {
-            const slides = slider.querySelectorAll('.room-slide');
-            const prevBtn = slider.querySelector('.room-slider-prev');
-            const nextBtn = slider.querySelector('.room-slider-next');
+        this.loadSlides();
 
-            if (slides.length === 0) return;
+        // 슬라이드가 1개 이하면 자동슬라이드 비활성화
+        // (줌인은 loadSlides()에서 이미 시작했으므로 다시 호출하지 않음 — 중복 호출 시 되감김 발생)
+        if (this.totalSlides <= 1) {
+            this.updateIndicators();
+            return;
+        }
 
-            let currentSlide = 0;
+        this.updateIndicators();
+        this.startAutoSlide();
+    }
 
-            function showSlide(index) {
-                slides.forEach((slide, i) => {
-                    slide.classList.toggle('active', i === index);
+    loadSlides() {
+        // mapper가 생성한 슬라이드 사용
+        this.slides = Array.from(this.sliderContainer.querySelectorAll('.hero-slide'));
+        this.totalSlides = this.slides.length;
+
+        // 첫 번째 슬라이드 줌인 시작
+        if (this.slides[0]) {
+            this.startZoomAnimation(this.slides[0]);
+        }
+    }
+
+    startZoomAnimation(slide) {
+        const img = slide.querySelector('img');
+        if (!img) return;
+
+        // 줌 아웃 상태로 초기화 (트랜지션을 먼저 끊고 위치를 잡아야 되감기가 안 보임)
+        img.style.transition = 'none';
+        img.style.transform = 'scale(1)';
+
+        const startZoom = () => {
+            // 다음 프레임에서 트랜지션 복원 → 그 다음 프레임에서 줌인 시작
+            requestAnimationFrame(() => {
+                img.style.transition = `transform ${this.slideDuration}ms ease-out`;
+                requestAnimationFrame(() => {
+                    img.style.transform = 'scale(1.15)';
                 });
-            }
-
-            function nextSlide() {
-                currentSlide = (currentSlide + 1) % slides.length;
-                showSlide(currentSlide);
-            }
-
-            function prevSlide() {
-                currentSlide = (currentSlide - 1 + slides.length) % slides.length;
-                showSlide(currentSlide);
-            }
-
-            // Button events
-            if (nextBtn) nextBtn.addEventListener('click', nextSlide);
-            if (prevBtn) prevBtn.addEventListener('click', prevSlide);
-
-            // Auto-slide every 4 seconds
-            setInterval(nextSlide, 4000);
-        });
-    }
-
-    // Fallback signature data for UI testing
-    const fallbackSignatureData = [
-        {
-            id: "signature-1",
-            imageUrl: "images/special.jpg",
-            description: "Special for you",
-            sortOrder: 0
-        },
-        {
-            id: "signature-2",
-            imageUrl: "images/special2.jpg",
-            description: "오션뷰 개별테라스에서 즐기는 BBQ",
-            sortOrder: 1
-        }
-    ];
-
-    // Fallback gallery data for UI testing
-    const fallbackGalleryData = {
-        title: "Special Offers",
-        description: "지세다의 다양한 부대시설입니다.",
-        images: [
-            {
-                id: "gallery-1",
-                url: "images/ppool.jpg",
-                description: "아름다운 남해 바다가 한눈에 들어오는 프라이빗 풀",
-                title: "PRIVATE POOL",
-                sortOrder: 0,
-                isSelected: true
-            },
-            {
-                id: "gallery-2",
-                url: "images/spa.jpg",
-                description: "프라이빗한 공간에서 즐기는 럭셔리 스파 서비스",
-                title: "OCEAN VIEW SPA",
-                sortOrder: 1,
-                isSelected: true
-            },
-            {
-                id: "gallery-3",
-                url: "images/terrace.jpg",
-                description: "객실마다 제공되는 프라이빗 오션뷰 테라스",
-                title: "PRIVATE TERRACE",
-                sortOrder: 2,
-                isSelected: true
-            },
-            {
-                id: "gallery-4",
-                url: "images/pool.jpg",
-                description: "루프탑 수영장에서 즐기는 럭셔리 수영 경험",
-                title: "LOOFTOP POOL",
-                sortOrder: 3,
-                isSelected: true
-            }
-        ]
-    };
-
-    // Fallback room data for UI testing
-    const fallbackRoomData = {
-        title: "Building Guide",
-        description: "지세다의 A동과 B동을 소개합니다.",
-        rooms: [
-            {
-                id: "room-1",
-                number: "01",
-                name: "A동 미디어아트",
-                description: "미디어아트와 함께 즐기는 특별한 휴식 공간입니다. 최신 미디어 기술을 활용한 예술 작품들을 감상하며 색다른 경험을 제공합니다.",
-                images: [
-                    { src: "images/deluxe.jpg", alt: "A동 미디어아트 1" },
-                    { src: "images/premier.jpg", alt: "A동 미디어아트 2" },
-                    { src: "images/suite.jpg", alt: "A동 미디어아트 3" }
-                ]
-            },
-            {
-                id: "room-2",
-                number: "02",
-                name: "B동 반려동물 동반",
-                description: "반려동물과 함께할 수 있는 편안한 공간입니다. 반려동물을 위한 특별한 시설과 서비스를 제공하여 가족 모두가 편안하게 머물 수 있습니다.",
-                images: [
-                    { src: "images/suite premier.jpg", alt: "B동 반려동물 1" },
-                    { src: "images/penthouse.jpg", alt: "B동 반려동물 2" },
-                    { src: "images/deluxe.jpg", alt: "B동 반려동물 3" }
-                ]
-            }
-        ]
-    };
-
-    // Generate room tabs dynamically
-    function generateRoomContent(roomData = fallbackRoomData) {
-        const tabsContainer = document.querySelector('[data-room-tabs]');
-        const descriptionsContainer = document.querySelector('[data-room-descriptions]');
-        const imagesContainer = document.querySelector('[data-room-images]');
-
-        if (!tabsContainer || !descriptionsContainer || !imagesContainer) return;
-
-        // Clear existing content
-        tabsContainer.innerHTML = '';
-        descriptionsContainer.innerHTML = '';
-        imagesContainer.innerHTML = '';
-
-        // Generate tabs, descriptions, and image sliders
-        roomData.rooms.forEach((room, index) => {
-            // Generate tab
-            const tab = document.createElement('button');
-            tab.className = `room-tab${index === 0 ? ' active' : ''}`;
-            tab.setAttribute('data-room', room.id);
-            tab.innerHTML = `
-                <span class="room-tab-number">${room.number}</span>
-                <span class="room-tab-name">${room.name}</span>
-            `;
-            tabsContainer.appendChild(tab);
-
-            // Generate description
-            const descItem = document.createElement('div');
-            descItem.className = `room-desc-item${index === 0 ? ' active' : ''}`;
-            descItem.setAttribute('data-room', room.id);
-            descItem.innerHTML = `<p class="room-desc-text">${room.description}</p>`;
-            descriptionsContainer.appendChild(descItem);
-
-            // Generate image slider
-            const imageItem = document.createElement('div');
-            imageItem.className = `room-image-item${index === 0 ? ' active' : ''}`;
-            imageItem.setAttribute('data-room', room.id);
-
-            const sliderHTML = `
-                <div class="room-image-slider">
-                    <div class="room-slide-track">
-                        ${room.images.map((img, imgIndex) => `
-                            <div class="room-slide${imgIndex === 0 ? ' active' : ''}">
-                                <img src="${img.src}" alt="${img.alt}">
-                            </div>
-                        `).join('')}
-                    </div>
-                    <div class="room-slider-controls">
-                        <button class="room-slider-prev">‹</button>
-                        <button class="room-slider-next">›</button>
-                    </div>
-                </div>
-            `;
-            imageItem.innerHTML = sliderHTML;
-            imagesContainer.appendChild(imageItem);
-        });
-    }
-
-    // Generate gallery content dynamically
-    function generateGalleryContent(galleryData = fallbackGalleryData) {
-        const titleElement = document.querySelector('[data-gallery-title]');
-        const descriptionElement = document.querySelector('[data-gallery-description]');
-        const imagesWrapper = document.querySelector('[data-gallery-images]');
-
-        if (!imagesWrapper) return;
-
-        // Update title and description
-        if (titleElement) titleElement.textContent = galleryData.title;
-        if (descriptionElement) descriptionElement.textContent = galleryData.description;
-
-        // Clear existing content
-        imagesWrapper.innerHTML = '';
-
-        // Filter only selected images and sort by sortOrder
-        const selectedImages = galleryData.images
-            .filter(img => img.isSelected)
-            .sort((a, b) => a.sortOrder - b.sortOrder);
-
-        if (selectedImages.length === 0) return;
-
-        // Split images into left and right groups
-        const midPoint = Math.ceil(selectedImages.length / 2);
-        const leftImages = selectedImages.slice(0, midPoint);
-        const rightImages = selectedImages.slice(midPoint);
-
-        // Generate left accordion group
-        const leftAccordion = document.createElement('div');
-        leftAccordion.className = 'experience-accordion-left';
-        leftImages.forEach(img => {
-            const item = document.createElement('div');
-            item.className = 'experience-accordion-item';
-            item.innerHTML = `
-                <img src="${img.url}" alt="${img.title}">
-                <div class="experience-accordion-overlay">
-                    <h4>${img.title}</h4>
-                </div>
-            `;
-            leftAccordion.appendChild(item);
-        });
-
-        // Generate right accordion group
-        const rightAccordion = document.createElement('div');
-        rightAccordion.className = 'experience-accordion-right';
-        rightImages.forEach(img => {
-            const item = document.createElement('div');
-            item.className = 'experience-accordion-item';
-            item.innerHTML = `
-                <img src="${img.url}" alt="${img.title}">
-                <div class="experience-accordion-overlay">
-                    <h4>${img.title}</h4>
-                </div>
-            `;
-            rightAccordion.appendChild(item);
-        });
-
-        // Add to wrapper
-        imagesWrapper.appendChild(leftAccordion);
-        imagesWrapper.appendChild(rightAccordion);
-    }
-
-    // Generate signature content dynamically
-    function generateSignatureContent(signatureData = fallbackSignatureData) {
-        const slidesContainer = document.querySelector('[data-signature-slides]');
-
-        if (!slidesContainer) return;
-
-        // Clear existing content
-        slidesContainer.innerHTML = '';
-
-        // Sort by sortOrder and generate slides
-        const sortedSlides = [...signatureData].sort((a, b) => a.sortOrder - b.sortOrder);
-
-        sortedSlides.forEach((slide, index) => {
-            const slideElement = document.createElement('div');
-            slideElement.className = `signature-slide${index === 0 ? ' active' : ''}`;
-            slideElement.innerHTML = `
-                <div class="signature-slide-image">
-                    <img src="${slide.imageUrl}" alt="${slide.description}">
-                </div>
-            `;
-            slidesContainer.appendChild(slideElement);
-        });
-    }
-
-    // Room Tabs
-    function initRoomTabs() {
-        // First generate room content with fallback data
-        generateRoomContent();
-
-        const tabs = document.querySelectorAll('.room-tab');
-        const images = document.querySelectorAll('.room-image-item');
-        const descItems = document.querySelectorAll('.room-desc-item');
-
-        if (tabs.length === 0 || images.length === 0) return;
-
-        function activateTab(tab) {
-            const roomType = tab.dataset.room;
-
-            // Update active tab
-            tabs.forEach(t => t.classList.remove('active'));
-            tab.classList.add('active');
-
-            // Update active image
-            images.forEach(img => {
-                if (img.dataset.room === roomType) {
-                    img.classList.add('active');
-                } else {
-                    img.classList.remove('active');
-                }
             });
+        };
 
-            // Update active description item
-            descItems.forEach(item => {
-                if (item.dataset.room === roomType) {
-                    item.classList.add('active');
-                } else {
-                    item.classList.remove('active');
-                }
+        // 이미지가 아직 로드 전이면 로드 후에 줌 시작 (그리기 전에 애니메이션이 진행되는 것 방지)
+        if (img.complete && img.naturalWidth > 0) {
+            startZoom();
+        } else {
+            img.addEventListener('load', startZoom, { once: true });
+        }
+    }
+
+    nextSlide() {
+        // 현재 슬라이드를 비활성화
+        this.slides[this.currentSlide].classList.remove('active');
+
+        // 다음 슬라이드로 이동
+        this.currentSlide = (this.currentSlide + 1) % this.totalSlides;
+
+        // 새 슬라이드 활성화
+        this.slides[this.currentSlide].classList.add('active');
+
+        // 줌인 애니메이션 시작
+        this.startZoomAnimation(this.slides[this.currentSlide]);
+
+        // 인디케이터 업데이트
+        this.updateIndicators();
+    }
+
+    updateIndicators() {
+        const currentEl = document.querySelector('[data-current-slide]');
+        const totalEl = document.querySelector('[data-total-slides]');
+
+        if (currentEl) {
+            currentEl.textContent = String(this.currentSlide + 1).padStart(2, '0');
+        }
+        if (totalEl) {
+            totalEl.textContent = String(this.totalSlides).padStart(2, '0');
+        }
+    }
+
+    animateProgress() {
+        if (!this.progressFill) return;
+
+        // 프로그레스바 초기화
+        this.progressFill.style.transition = 'none';
+        this.progressFill.style.width = '0%';
+
+        // 강제 리플로우
+        this.progressFill.offsetHeight;
+
+        // 애니메이션 시작
+        setTimeout(() => {
+            this.progressFill.style.transition = `width ${this.slideDuration}ms linear`;
+            this.progressFill.style.width = '100%';
+        }, 50);
+    }
+
+    startAutoSlide() {
+        // 첫 번째 프로그레스바 애니메이션 시작
+        this.animateProgress();
+
+        this.autoSlideInterval = setInterval(() => {
+            this.nextSlide();
+            this.animateProgress();
+        }, this.slideDuration);
+    }
+
+    stop() {
+        if (this.autoSlideInterval) {
+            clearInterval(this.autoSlideInterval);
+            this.autoSlideInterval = null;
+        }
+    }
+}
+
+/**
+ * Gallery Slider - Flex 기반 깔끔한 캐러셀
+ */
+class GallerySlider {
+    constructor() {
+        this.slider = null;
+        this.index = 0;
+        this.intervalId = null;
+        this.slideDuration = 3000; // 3초마다 슬라이드
+        this.slideCount = 0;
+
+        // 상수 정의
+        this.SLIDE_GAP = 30;           // 슬라이드 간 간격 (px)
+        this.TRANSITION = 'transform 0.8s cubic-bezier(0.4, 0, 0.2, 1)';
+        this.DRAG_THRESHOLD = 5;       // 클릭과 드래그를 구분하는 이동량 (px)
+
+        // 드래그 상태
+        this.isDragging = false;
+        this.dragStartX = 0;
+        this.dragDelta = 0;
+        this.dragMoved = false;
+        this.pointerId = null;
+        this.dragHandlers = null;
+    }
+
+    init() {
+        this.slider = document.querySelector('[data-gallery-slider]');
+        if (!this.slider) {
+            return;
+        }
+
+        this.setupGallery();
+    }
+
+    setupGallery() {
+        // mapper가 생성한 슬라이드 읽기
+        const originalSlides = Array.from(this.slider.querySelectorAll('.gallery-item'));
+        this.slideCount = originalSlides.length;
+
+        // 슬라이드가 없으면 종료
+        if (this.slideCount === 0) {
+            return;
+        }
+
+        // 무한 루프를 위해 원본 이미지들을 여러 번 복제 (3번 더 복제해서 총 4세트)
+        for (let i = 0; i < 3; i++) {
+            originalSlides.forEach(slide => {
+                this.slider.appendChild(slide.cloneNode(true));
             });
         }
 
-        tabs.forEach(tab => {
-            // Desktop: hover event
-            tab.addEventListener('mouseenter', () => {
-                if (window.innerWidth > 768) {
-                    activateTab(tab);
-                }
-            });
+        // 시작 위치 설정
+        this.index = 0;
 
-            // Mobile: click/touch event
-            tab.addEventListener('click', (e) => {
+        // 슬라이드 시작
+        this.startSlider();
+    }
+
+    addFadeOverlays() {
+        const galleryContainer = document.querySelector('.gallery-container');
+
+        if (galleryContainer) {
+            // 왼쪽 페이드 오버레이
+            const leftOverlay = document.createElement('div');
+            leftOverlay.className = 'gallery-fade-left';
+            leftOverlay.style.cssText = `
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 200px;
+                height: 100%;
+                background: linear-gradient(to right, rgba(255, 236, 210, 1) 0%, rgba(255, 236, 210, 0.8) 20%, rgba(255, 236, 210, 0) 100%);
+                pointer-events: none;
+                z-index: 100;
+            `;
+
+            // 오른쪽 페이드 오버레이
+            const rightOverlay = document.createElement('div');
+            rightOverlay.className = 'gallery-fade-right';
+            rightOverlay.style.cssText = `
+                position: absolute;
+                top: 0;
+                right: 0;
+                width: 200px;
+                height: 100%;
+                background: linear-gradient(to left, rgba(255, 236, 210, 1) 0%, rgba(255, 236, 210, 0.8) 20%, rgba(255, 236, 210, 0) 100%);
+                pointer-events: none;
+                z-index: 100;
+            `;
+
+            galleryContainer.appendChild(leftOverlay);
+            galleryContainer.appendChild(rightOverlay);
+        }
+    }
+
+    startSlider() {
+        // 시작 위치를 두 번째 세트로 보정 (왼쪽으로 드래그할 공간 확보)
+        this.syncWrap();
+        this.applyTransform(false);
+
+        // 드래그 스크롤 활성화
+        this.enableDrag();
+
+        // 자동 슬라이드 활성화 (지연 없이 바로 시작)
+        this.intervalId = setInterval(() => {
+            if (!this.isDragging) {
+                this.move();
+            }
+        }, this.slideDuration);
+    }
+
+    /**
+     * 아이템 1개 이동 거리 (너비 + gap)
+     */
+    getItemWidth() {
+        const firstItem = this.slider.querySelector('.gallery-item');
+        if (!firstItem) return 0;
+        return firstItem.offsetWidth + this.SLIDE_GAP;
+    }
+
+    /**
+     * 현재 index 기준 위치 적용
+     * @param {boolean} animate - 애니메이션 여부
+     * @param {number} offset - 드래그 중 추가 이동량 (px)
+     */
+    applyTransform(animate, offset = 0) {
+        const itemWidth = this.getItemWidth();
+        this.slider.style.transition = animate ? this.TRANSITION : 'none';
+        this.slider.style.transform = `translateX(${-this.index * itemWidth + offset}px)`;
+    }
+
+    /**
+     * index를 [slideCount, slideCount*2) 범위로 보정
+     * 모든 세트가 동일한 이미지라 위치를 즉시 옮겨도 시각적으로 동일 (무한 루프)
+     * @returns {boolean} 보정이 일어났으면 true
+     */
+    syncWrap() {
+        const n = this.slideCount;
+        if (n <= 0) return false;
+
+        let wrapped = false;
+        while (this.index >= n * 2) { this.index -= n; wrapped = true; }
+        while (this.index < n) { this.index += n; wrapped = true; }
+        return wrapped;
+    }
+
+    move() {
+        if (!this.getItemWidth()) return;
+
+        // 애니메이션 시작 전에 위치 보정 (보정 시점에는 화면이 동일해서 티가 나지 않음)
+        if (this.syncWrap()) {
+            this.applyTransform(false);
+            void this.slider.offsetWidth; // 리플로우
+        }
+
+        this.index += 1;
+        this.applyTransform(true);
+    }
+
+    // ========================================================================
+    // 🖱️ 드래그 스크롤
+    // ========================================================================
+    enableDrag() {
+        this.slider.style.cursor = 'grab';
+        this.slider.style.touchAction = 'pan-y'; // 세로 스크롤은 그대로 두고 가로만 처리
+
+        const onPointerDown = (e) => {
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            if (!this.getItemWidth()) return;
+
+            // 드래그 시작 전 위치 보정 (양쪽으로 이동할 여유 확보)
+            if (this.syncWrap()) this.applyTransform(false);
+
+            this.isDragging = true;
+            this.dragMoved = false;
+            this.dragStartX = e.clientX;
+            this.dragDelta = 0;
+            this.pointerId = e.pointerId;
+
+            this.slider.style.cursor = 'grabbing';
+            this.slider.style.userSelect = 'none';
+            this.slider.style.transition = 'none';
+
+            if (this.slider.setPointerCapture) {
+                this.slider.setPointerCapture(e.pointerId);
+            }
+        };
+
+        const onPointerMove = (e) => {
+            if (!this.isDragging || e.pointerId !== this.pointerId) return;
+
+            const itemWidth = this.getItemWidth();
+            const maxDrag = itemWidth * this.slideCount; // 한 번에 최대 한 세트까지만
+
+            this.dragDelta = Math.max(-maxDrag, Math.min(maxDrag, e.clientX - this.dragStartX));
+            if (Math.abs(this.dragDelta) > this.DRAG_THRESHOLD) this.dragMoved = true;
+
+            this.applyTransform(false, this.dragDelta);
+        };
+
+        const onPointerUp = (e) => {
+            if (!this.isDragging || e.pointerId !== this.pointerId) return;
+
+            this.isDragging = false;
+            this.pointerId = null;
+            this.slider.style.cursor = 'grab';
+            this.slider.style.userSelect = '';
+
+            if (this.slider.releasePointerCapture && this.slider.hasPointerCapture?.(e.pointerId)) {
+                this.slider.releasePointerCapture(e.pointerId);
+            }
+
+            // 가장 가까운 슬라이드로 스냅
+            const itemWidth = this.getItemWidth();
+            if (itemWidth) {
+                this.index += Math.round(-this.dragDelta / itemWidth);
+            }
+            this.dragDelta = 0;
+            this.applyTransform(true);
+        };
+
+        // 드래그로 끝난 제스처는 클릭으로 처리하지 않음
+        const onClick = (e) => {
+            if (this.dragMoved) {
                 e.preventDefault();
-                activateTab(tab);
-            });
-
-            // Touch event for iOS
-            tab.addEventListener('touchstart', (e) => {
-                // Prevent default touch behavior
-                e.preventDefault();
-                activateTab(tab);
-            }, { passive: false });
-        });
-
-        // Set default active state on load
-        const defaultTab = document.querySelector('.room-tab[data-room="standard"]');
-        if (defaultTab) {
-            defaultTab.classList.add('active');
-        }
-    }
-
-    // Scroll-triggered animations
-    function initScrollAnimations() {
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('visible');
-                }
-            });
-        }, { threshold: 0.1 });
-
-        // Essence section animations
-        document.querySelectorAll('.essence-left-image, .essence-center-content, .essence-right-image').forEach(el => {
-            observer.observe(el);
-        });
-
-        // Room preview section animations
-        document.querySelectorAll('.room-preview-left, .room-preview-right').forEach(el => {
-            observer.observe(el);
-        });
-
-        // Special Offers section animations (header only)
-        document.querySelectorAll('.experience-header').forEach(el => {
-            observer.observe(el);
-        });
-
-        // Experience accordion items animations
-        document.querySelectorAll('.experience-accordion-item').forEach(el => {
-            observer.observe(el);
-        });
-
-        // General fade animations
-        document.querySelectorAll('.fade-in-up, .fade-in-scale').forEach(el => {
-            observer.observe(el);
-        });
-    }
-
-    // Essence section border radius animation
-    function initEssenceBorderAnimation() {
-        const essenceSection = document.querySelector('.essence-section');
-        const leftImage = document.querySelector('.essence-left-image img');
-        const rightImage = document.querySelector('.essence-right-image img');
-
-        if (!essenceSection || !leftImage || !rightImage) return;
-
-        // 초기값 설정
-        leftImage.style.borderTopLeftRadius = '0';
-        rightImage.style.borderTopRightRadius = '0';
-
-        // Track animation state
-        let animationTriggered = false;
-
-        // IntersectionObserver로 섹션 감지
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
-                    // 섹션이 30% 이상 보일 때 애니메이션 실행
-                    if (!animationTriggered) {
-                        animationTriggered = true;
-                        setTimeout(() => {
-                            leftImage.style.borderTopLeftRadius = '100px';
-                            rightImage.style.borderTopRightRadius = '100px';
-                        }, 300); // 0.3초 딜레이 후 실행
-                    }
-                } else if (!entry.isIntersecting) {
-                    // 섹션이 뷰포트에서 완전히 벗어나면 리셋
-                    animationTriggered = false;
-                    leftImage.style.borderTopLeftRadius = '0';
-                    rightImage.style.borderTopRightRadius = '0';
-                }
-            });
-        }, { threshold: [0, 0.3, 1] });
-
-        observer.observe(essenceSection);
-    }
-
-    // Room preview section border radius animation
-    function initRoomPreviewAnimation() {
-        const roomSection = document.querySelector('.room-preview-section');
-        const roomImages = document.querySelectorAll('.room-image-item img');
-
-        if (!roomSection || roomImages.length === 0) return;
-
-        // 초기값 설정
-        roomImages.forEach(img => {
-            img.style.borderTopLeftRadius = '0';
-        });
-
-        // IntersectionObserver로 섹션 감지
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
-                    // 섹션이 30% 이상 보일 때 애니메이션 실행
-                    setTimeout(() => {
-                        roomImages.forEach(img => {
-                            img.style.borderTopLeftRadius = '100px';
-                        });
-                    }, 300);
-                } else if (!entry.isIntersecting) {
-                    // 섹션이 뷰포트에서 벗어나면 리셋
-                    roomImages.forEach(img => {
-                        img.style.borderTopLeftRadius = '0';
-                    });
-                }
-            });
-        }, { threshold: [0.3] });
-
-        observer.observe(roomSection);
-    }
-
-    // Experience Gallery Accordion
-    function initExperienceAccordion() {
-        // No active class needed anymore, pure CSS hover effect
-        // JavaScript can be used for additional functionality if needed
-    }
-
-    // Hero Image Half Border Animation using IntersectionObserver
-    function initHeroImageHalfAnimation() {
-        const heroImageHalves = document.querySelectorAll('.hero-image-half');
-
-        if (heroImageHalves.length === 0) return;
-
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                // isIntersecting 값에 따라 'animate-in' 클래스를 토글합니다.
-                // 뷰포트에 들어오면 클래스를 추가하고, 나가면 제거합니다.
-                entry.target.classList.toggle('animate-in', entry.isIntersecting);
-            });
-        }, {
-            threshold: 0.7 // 요소가 70% 보일 때 콜백 실행
-        });
-
-        heroImageHalves.forEach(imageHalf => {
-            observer.observe(imageHalf);
-        });
-    }
-
-    // Signature Section Border Animation
-    function initSignatureBorderAnimation() {
-        const signatureSection = document.querySelector('.signature-section');
-        const itemGroups = document.querySelectorAll('.signature-item-group');
-
-        if (!signatureSection || itemGroups.length === 0) return;
-
-        // Track animation state for each item
-        const animationStates = new Array(itemGroups.length).fill(false);
-
-        function handleScroll() {
-            // Animate each group individually based on its visibility
-            itemGroups.forEach((group, index) => {
-                const groupTop = group.getBoundingClientRect().top;
-                const windowHeight = window.innerHeight;
-                const triggerPoint = windowHeight * 0.7; // Trigger earlier for better visibility
-
-                const imagesArea = group.querySelector('.signature-images-area');
-                if (!imagesArea) return;
-
-                if (groupTop < triggerPoint && !animationStates[index]) {
-                    animationStates[index] = true;
-
-                    if (index % 2 === 0) {
-                        // Even index (0, 2, 4...) - left-aligned
-                        // First image gets top-left radius
-                        const firstImage = imagesArea.querySelector('.signature-image:first-child img');
-                        if (firstImage) {
-                            firstImage.style.borderTopLeftRadius = '100px';
-                        }
-                    } else {
-                        // Odd index (1, 3, 5...) - right-aligned
-                        // Horizontal image gets top-right radius
-                        const horizontalImage = imagesArea.querySelector('.signature-image.horizontal img');
-                        if (horizontalImage) {
-                            horizontalImage.style.borderTopRightRadius = '100px';
-                        }
-                    }
-                } else if (groupTop > windowHeight && animationStates[index]) {
-                    animationStates[index] = false;
-
-                    // Reset animations
-                    if (index % 2 === 0) {
-                        // Reset first image
-                        const firstImage = imagesArea.querySelector('.signature-image:first-child img');
-                        if (firstImage) {
-                            firstImage.style.borderTopLeftRadius = '0';
-                        }
-                    } else {
-                        // Reset horizontal image
-                        const horizontalImage = imagesArea.querySelector('.signature-image.horizontal img');
-                        if (horizontalImage) {
-                            horizontalImage.style.borderTopRightRadius = '0';
-                        }
-                    }
-                }
-            });
-
-        }
-
-        window.addEventListener('scroll', handleScroll);
-        handleScroll(); // Check initial position
-    }
-
-    // Section Navigation
-    function initSectionNavigation() {
-        const dots = document.querySelectorAll('.section-dot');
-        const sections = document.querySelectorAll('section');
-        const nav = document.querySelector('.section-nav');
-        const closingSection = document.querySelector('.index-closing');
-
-        if (dots.length === 0 || sections.length === 0) return;
-
-        // Dot click event
-        dots.forEach(dot => {
-            dot.addEventListener('click', () => {
-                const index = parseInt(dot.dataset.section);
-                if (index >= 0 && index < sections.length) {
-                    // For closing section, use normal scroll
-                    if (sections[index] === closingSection) {
-                        window.scrollTo({
-                            top: sections[index].offsetTop,
-                            behavior: 'smooth'
-                        });
-                    } else {
-                        sections[index].scrollIntoView({ behavior: 'smooth' });
-                    }
-                }
-            });
-        });
-
-        // Update active dot on scroll
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting && entry.intersectionRatio > 0.5) {
-                    const index = Array.from(sections).indexOf(entry.target);
-
-                    // Update active dot
-                    dots.forEach(d => d.classList.remove('active'));
-                    if (dots[index]) {
-                        dots[index].classList.add('active');
-                    }
-
-                    // Change nav color for light sections
-                    if (index === 1 || index === 2 || index === 3 || index === 4) {
-                        nav.classList.add('dark');
-                    } else {
-                        nav.classList.remove('dark');
-                    }
-                }
-            });
-        }, { threshold: 0.5 });
-
-        sections.forEach(section => {
-            observer.observe(section);
-        });
-    }
-
-    // Fullpage Scroll
-    function initFullpageScroll() {
-        const sections = document.querySelectorAll('section:not(.index-closing)'); // Exclude closing section
-        const closingSection = document.querySelector('.index-closing');
-        let currentSectionIndex = 0;
-        let isScrolling = false;
-        let normalScrollArea = false;
-
-        function scrollToSection(index) {
-            if (index < 0 || index >= sections.length || isScrolling) return;
-
-            isScrolling = true;
-            currentSectionIndex = index;
-
-            sections[index].scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
-
-            // Reset scrolling flag after animation
-            setTimeout(() => {
-                isScrolling = false;
-            }, 1000);
-        }
-
-        // Check if we're in normal scroll area (closing section and below)
-        function checkScrollPosition() {
-            if (!closingSection) return;
-
-            const closingRect = closingSection.getBoundingClientRect();
-
-            // If closing section is visible at all
-            if (closingRect.top < window.innerHeight) {
-                normalScrollArea = true;
-            } else if (closingRect.top > window.innerHeight) {
-                normalScrollArea = false;
+                e.stopPropagation();
+                this.dragMoved = false;
             }
+        };
+
+        // 이미지 기본 드래그(고스트 이미지) 방지
+        const onDragStart = (e) => e.preventDefault();
+
+        this.dragHandlers = { onPointerDown, onPointerMove, onPointerUp, onClick, onDragStart };
+
+        this.slider.addEventListener('pointerdown', onPointerDown);
+        this.slider.addEventListener('pointermove', onPointerMove);
+        this.slider.addEventListener('pointerup', onPointerUp);
+        this.slider.addEventListener('pointercancel', onPointerUp);
+        this.slider.addEventListener('click', onClick, true);
+        this.slider.addEventListener('dragstart', onDragStart);
+    }
+
+    disableDrag() {
+        if (!this.slider || !this.dragHandlers) return;
+
+        const h = this.dragHandlers;
+        this.slider.removeEventListener('pointerdown', h.onPointerDown);
+        this.slider.removeEventListener('pointermove', h.onPointerMove);
+        this.slider.removeEventListener('pointerup', h.onPointerUp);
+        this.slider.removeEventListener('pointercancel', h.onPointerUp);
+        this.slider.removeEventListener('click', h.onClick, true);
+        this.slider.removeEventListener('dragstart', h.onDragStart);
+        this.dragHandlers = null;
+    }
+
+    stop() {
+        if (this.intervalId) {
+            clearInterval(this.intervalId);
+            this.intervalId = null;
+        }
+        this.disableDrag();
+    }
+}
+
+/**
+ * Fullpage Scroll
+ */
+class FullpageScroll {
+    constructor() {
+        this.sections = [];
+        this.currentSection = 0;
+        this.isScrolling = false;
+        this.wheelTimeout = null;
+        this.touchStartY = 0;
+        this.touchStartTime = 0;
+        this.isInFooter = false;
+
+        this.init();
+    }
+
+    init() {
+        // 모바일에서는 fullpage scroll 비활성화
+        if (window.innerWidth <= 768) {
+            // 모바일에서 일반 스크롤 활성화
+            document.body.style.overflow = 'auto';
+            document.body.style.height = 'auto';
+
+            // fullpage 컨테이너 스타일 변경
+            const fullpage = document.getElementById('fullpage');
+            if (fullpage) {
+                fullpage.style.height = 'auto';
+            }
+
+            // 모든 섹션 높이 자동으로 변경
+            const sections = document.querySelectorAll('.section');
+            sections.forEach(section => {
+                section.style.height = 'auto';
+                section.style.minHeight = (section.classList.contains('hero-section') || section.classList.contains('closing-section')) ? '50vh' : '100vh';
+            });
+
+            // fp-section 클래스 제거
+            document.querySelectorAll('.fp-section').forEach(el => {
+                el.classList.remove('fp-section');
+            });
+
+            // Navigation dots 숨기기
+            const fpNav = document.querySelector('.fp-nav');
+            if (fpNav) {
+                fpNav.style.display = 'none';
+            }
+
+            return;
         }
 
-        // Mouse wheel event
-        let lastScrollTime = 0;
-        const scrollThrottle = 1000; // Throttle scroll events
+        this.sections = document.querySelectorAll('.fp-section');
+        this.initNavigation();
+        this.initScrollListener();
+        this.initWheelListener();
+        this.initTouchListener();
+        this.updateActiveSection();
+    }
 
+    /**
+     * 섹션 목록 갱신 (모바일 ↔ 데스크톱 폭 전환 후 fp-section이 다시 붙었을 때)
+     */
+    refresh() {
+        this.sections = document.querySelectorAll('.fp-section');
+        this.isScrolling = false;
+        this.updateActiveSection();
+    }
+
+    initNavigation() {
+        const navLinks = document.querySelectorAll('.fp-nav a');
+        navLinks.forEach((link, index) => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.goToSection(index);
+            });
+        });
+    }
+
+    initScrollListener() {
+        let scrollTimeout;
+
+        window.addEventListener('scroll', () => {
+            clearTimeout(scrollTimeout);
+            scrollTimeout = setTimeout(() => {
+                this.updateActiveSection();
+            }, 100);
+        });
+    }
+
+    initWheelListener() {
         window.addEventListener('wheel', (e) => {
-            checkScrollPosition();
+            // 모바일 폭에서는 풀페이지 스크롤을 쓰지 않음 (창 크기 변경/디바이스 모드 대응)
+            if (window.innerWidth <= 768) return;
 
-            // Allow normal scrolling in closing section and below
-            if (normalScrollArea) {
-                // If scrolling up and closing section is at the top of viewport
-                const closingRect = closingSection.getBoundingClientRect();
-                if (e.deltaY < 0 && closingRect.top >= 0 && closingRect.top < 10) {
-                    e.preventDefault();
-                    normalScrollArea = false;
-                    scrollToSection(sections.length - 1);
-                    return;
-                }
-                // Otherwise allow normal scrolling
+            // 메뉴 오버레이가 열려 있으면 풀페이지 스크롤을 막고 메뉴 내부 스크롤 허용
+            if (document.querySelector('.menu-overlay.active')) return;
+
+            if (this.isScrolling) {
+                e.preventDefault();
                 return;
             }
 
+            // 마지막 섹션에서 아래로 스크롤하거나 푸터 영역에 있으면 일반 스크롤 허용
+            const lastSection = this.sections[this.sections.length - 1];
+            const lastSectionBottom = lastSection.offsetTop + lastSection.offsetHeight;
+            const currentScrollPosition = window.scrollY + window.innerHeight;
+
+            if (currentScrollPosition >= lastSectionBottom || this.isInFooter) {
+                return; // 일반 스크롤 허용
+            }
+
             e.preventDefault();
 
-            const now = Date.now();
-            if (now - lastScrollTime < scrollThrottle) return;
-            lastScrollTime = now;
-
-            if (e.deltaY > 0) {
-                // Scroll down
-                if (currentSectionIndex === sections.length - 1) {
-                    // If at last fullpage section, allow normal scroll to closing
-                    normalScrollArea = true;
-                    window.scrollTo({
-                        top: closingSection.offsetTop,
-                        behavior: 'smooth'
-                    });
+            clearTimeout(this.wheelTimeout);
+            this.wheelTimeout = setTimeout(() => {
+                if (e.deltaY > 0) {
+                    // 아래로 스크롤
+                    this.nextSection();
                 } else {
-                    scrollToSection(currentSectionIndex + 1);
+                    // 위로 스크롤
+                    this.prevSection();
                 }
-            } else {
-                // Scroll up
-                scrollToSection(currentSectionIndex - 1);
-            }
+            }, 50);
         }, { passive: false });
+    }
 
-        // Touch events for mobile
-        let touchStartY = 0;
-        let touchEndY = 0;
-
+    initTouchListener() {
         window.addEventListener('touchstart', (e) => {
-            touchStartY = e.touches[0].clientY;
-        });
+            this.touchStartY = e.touches[0].clientY;
+            this.touchStartTime = Date.now();
+        }, { passive: true });
 
         window.addEventListener('touchend', (e) => {
-            touchEndY = e.changedTouches[0].clientY;
+            // 모바일 폭에서는 스와이프를 가로채지 않고 일반 스크롤 사용
+            if (window.innerWidth <= 768) return;
+            if (document.querySelector('.menu-overlay.active')) return;
+            if (this.isScrolling) return;
 
-            const diff = touchStartY - touchEndY;
-            if (Math.abs(diff) > 50) { // Minimum swipe distance
-                if (diff > 0) {
-                    // Swipe up - scroll down
-                    scrollToSection(currentSectionIndex + 1);
+            const touchEndY = e.changedTouches[0].clientY;
+            const touchDuration = Date.now() - this.touchStartTime;
+            const touchDistance = Math.abs(touchEndY - this.touchStartY);
+
+            // 최소 거리와 최대 시간 체크 (스와이프 감지)
+            if (touchDistance > 50 && touchDuration < 500) {
+                // 마지막 섹션에서 아래로 스와이프하거나 푸터 영역에 있으면 일반 스크롤 허용
+                const lastSection = this.sections[this.sections.length - 1];
+                const lastSectionBottom = lastSection.offsetTop + lastSection.offsetHeight;
+                const currentScrollPosition = window.scrollY + window.innerHeight;
+
+                if (currentScrollPosition >= lastSectionBottom || this.isInFooter) {
+                    return; // 일반 스크롤 허용
+                }
+
+                if (touchEndY < this.touchStartY) {
+                    // 아래로 스와이프
+                    this.nextSection();
                 } else {
-                    // Swipe down - scroll up
-                    scrollToSection(currentSectionIndex - 1);
+                    // 위로 스와이프
+                    this.prevSection();
+                }
+            }
+        }, { passive: true });
+    }
+
+    updateActiveSection() {
+        const scrollPosition = window.scrollY + window.innerHeight / 2;
+        const footer = document.querySelector('.footer');
+
+        // 푸터 영역 체크
+        if (footer) {
+            const footerTop = footer.offsetTop;
+            this.isInFooter = window.scrollY + window.innerHeight > footerTop;
+        }
+
+        this.sections.forEach((section, index) => {
+            const sectionTop = section.offsetTop;
+            const sectionBottom = sectionTop + section.offsetHeight;
+
+            if (scrollPosition >= sectionTop && scrollPosition <= sectionBottom) {
+                this.currentSection = index;
+                this.updateNavigation();
+
+                // 갤러리 또는 클로징 섹션 체크
+                if (section.classList.contains('gallery-section') || section.classList.contains('closing-section')) {
+                    document.body.classList.add('dark-section-active');
+                } else {
+                    document.body.classList.remove('dark-section-active');
+                }
+
+                // Footer 가시성 체크 (스크롤 끝)
+                const windowHeight = window.innerHeight;
+                const documentHeight = document.documentElement.scrollHeight;
+                const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+
+                // 스크롤이 거의 끝에 도달했을 때 (footer가 보일 때)
+                if (scrollTop + windowHeight >= documentHeight - 100) {
+                    document.body.classList.add('footer-visible');
+                } else {
+                    document.body.classList.remove('footer-visible');
                 }
             }
         });
+    }
 
-        // Keyboard navigation
-        window.addEventListener('keydown', (e) => {
-            if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-                e.preventDefault();
-                scrollToSection(currentSectionIndex + 1);
-            } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-                e.preventDefault();
-                scrollToSection(currentSectionIndex - 1);
+    updateNavigation() {
+        const navLinks = document.querySelectorAll('.fp-nav a');
+        navLinks.forEach((link, index) => {
+            if (index === this.currentSection) {
+                link.classList.add('active');
+            } else {
+                link.classList.remove('active');
             }
         });
+    }
 
-        // Update current section on scroll
-        const observerOptions = {
-            threshold: 0.5
-        };
+    nextSection() {
+        if (this.currentSection < this.sections.length - 1) {
+            this.goToSection(this.currentSection + 1);
+        } else {
+            // 마지막 섹션에서 푸터로 스크롤
+            const footer = document.querySelector('.footer');
+            if (footer) {
+                footer.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+    }
 
-        const observer = new IntersectionObserver((entries) => {
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const index = Array.from(sections).indexOf(entry.target);
-                    if (index !== -1) {
-                        currentSectionIndex = index;
-                    }
-                }
+    prevSection() {
+        if (this.currentSection > 0) {
+            this.goToSection(this.currentSection - 1);
+        }
+    }
+
+    goToSection(index) {
+        if (this.isScrolling || index < 0 || index >= this.sections.length) return;
+
+        this.isScrolling = true;
+        this.currentSection = index;
+
+        const targetSection = this.sections[index];
+        targetSection.scrollIntoView({ behavior: 'smooth' });
+
+        this.updateNavigation();
+
+        // 애니메이션 트리거
+        this.triggerSectionAnimation(targetSection);
+
+        // 스크롤 완료 후 잠금 해제
+        setTimeout(() => {
+            this.isScrolling = false;
+        }, 1000);
+    }
+
+    triggerSectionAnimation(section) {
+        // 모든 섹션의 애니메이션 리셋
+        this.sections.forEach(s => {
+            const elements = s.querySelectorAll('.animate-element');
+            elements.forEach(el => {
+                el.classList.remove('animate');
+                // 강제 리플로우
+                el.offsetHeight;
             });
-        }, observerOptions);
-
-        sections.forEach(section => {
-            observer.observe(section);
-        });
-    }
-
-    // Signature Section Slider
-    function initSignatureSlider() {
-        const slides = document.querySelectorAll('.signature-slide');
-        const signatureSection = document.querySelector('.signature-section');
-        const slideImages = document.querySelectorAll('.signature-slide-image img');
-
-        if (slides.length === 0) return;
-
-        let currentSlide = 0;
-        const slideInterval = 4000; // 4초마다 전환
-
-        // 첫 번째 슬라이드 활성화
-        slides[0].classList.add('active');
-
-        // 초기값 설정
-        slideImages.forEach(img => {
-            img.style.borderTopLeftRadius = '0';
-            img.style.transition = 'border-radius 0.8s ease';
         });
 
-        function nextSlide() {
-            // 현재 슬라이드 숨기기
-            slides[currentSlide].classList.remove('active');
-
-            // 다음 슬라이드 계산
-            currentSlide = (currentSlide + 1) % slides.length;
-
-            // 다음 슬라이드 보이기
-            slides[currentSlide].classList.add('active');
+        // 히어로 섹션(첫 번째 섹션)은 스킵
+        if (section.classList.contains('hero-section')) {
+            return;
         }
 
-        // 자동 슬라이드 시작
-        setInterval(nextSlide, slideInterval);
+        // 현재 섹션의 애니메이션 트리거 (약간의 지연 후)
+        setTimeout(() => {
+            const elements = section.querySelectorAll('.animate-element');
+            elements.forEach(el => {
+                // 인라인 스타일 제거 (CSS가 처리하도록)
+                el.style.removeProperty('opacity');
+                el.style.removeProperty('transform');
+                el.classList.add('animate');
+            });
+        }, 200);
+    }
 
-        // 스크롤 시 border-radius 애니메이션
-        if (signatureSection) {
-            const observer = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting && entry.intersectionRatio > 0.3) {
-                        // 섹션이 30% 이상 보일 때 애니메이션 실행
-                        setTimeout(() => {
-                            slideImages.forEach(img => {
-                                img.style.borderTopLeftRadius = '100px';
-                            });
-                        }, 300);
-                    } else if (!entry.isIntersecting) {
-                        // 섹션이 뷰포트에서 벗어나면 리셋
-                        slideImages.forEach(img => {
-                            img.style.borderTopLeftRadius = '0';
-                        });
-                    }
-                });
-            }, { threshold: [0.3] });
+    // 페이지 로드 시 현재 섹션의 텍스트 즉시 표시 (새로고침 시)
+    checkAndTriggerCurrentSectionAnimation() {
+        // 현재 스크롤 위치에 따라 활성 섹션 결정
+        const scrollPosition = window.scrollY + window.innerHeight / 2;
 
-            observer.observe(signatureSection);
+        for (const [index, section] of this.sections.entries()) {
+            const sectionTop = section.offsetTop;
+            const sectionBottom = sectionTop + section.offsetHeight;
+
+            if (scrollPosition >= sectionTop && scrollPosition <= sectionBottom) {
+                this.currentSection = index;
+
+                // 히어로 섹션이 아닌 경우에만 텍스트 즉시 표시
+                if (!section.classList.contains('hero-section')) {
+                    const elements = section.querySelectorAll('.animate-element');
+
+                    // 새로고침 시 텍스트를 즉시 표시 (애니메이션 없이)
+                    elements.forEach(el => {
+                        // 애니메이션 클래스 추가하고 즉시 표시
+                        el.style.opacity = '1';
+                        el.style.transform = 'translateY(0)';
+                        el.classList.add('animate');
+                    });
+                }
+
+                this.updateNavigation();
+                return;
+            }
+        }
+    }
+}
+
+/**
+ * 스크롤 감지 및 UI 업데이트
+ */
+function initScrollDetection() {
+    function updateScrollState() {
+        const scrolled = window.scrollY > 50;
+
+        if (scrolled) {
+            document.body.classList.add('scrolled');
+        } else {
+            document.body.classList.remove('scrolled');
         }
     }
 
-    // Expose content generators globally for testing
-    window.updateRoomContent = function(newRoomData) {
-        generateRoomContent(newRoomData);
-        // Re-initialize tabs after updating content
-        initRoomTabs();
-        initRoomImageSlider();
-    };
+    // 초기 상태 설정
+    updateScrollState();
 
-    window.updateGalleryContent = function(newGalleryData) {
-        generateGalleryContent(newGalleryData);
-    };
-
-    window.updateSignatureContent = function(newSignatureData) {
-        generateSignatureContent(newSignatureData);
-        // Re-initialize signature slider after updating content
-        initSignatureSlider();
-    };
-
-    // Also expose fallback data for reference
-    window.fallbackRoomData = fallbackRoomData;
-    window.fallbackGalleryData = fallbackGalleryData;
-    window.fallbackSignatureData = fallbackSignatureData;
-
-    // Console testing helpers
-    window.testRoomData = {
-        // Test with 3 rooms
-        test3Rooms: function() {
-            const testData = {
-                title: "Test Building Guide",
-                description: "테스트용 건물 가이드입니다.",
-                rooms: [
-                    {
-                        id: "test-room-1",
-                        number: "01",
-                        name: "테스트 룸 A",
-                        description: "첫 번째 테스트 룸입니다.",
-                        images: [
-                            { src: "images/deluxe.jpg", alt: "테스트 이미지 1" },
-                            { src: "images/premier.jpg", alt: "테스트 이미지 2" }
-                        ]
-                    },
-                    {
-                        id: "test-room-2",
-                        number: "02",
-                        name: "테스트 룸 B",
-                        description: "두 번째 테스트 룸입니다.",
-                        images: [
-                            { src: "images/suite.jpg", alt: "테스트 이미지 3" }
-                        ]
-                    },
-                    {
-                        id: "test-room-3",
-                        number: "03",
-                        name: "테스트 룸 C",
-                        description: "세 번째 테스트 룸입니다.",
-                        images: [
-                            { src: "images/penthouse.jpg", alt: "테스트 이미지 4" },
-                            { src: "images/deluxe.jpg", alt: "테스트 이미지 5" },
-                            { src: "images/suite premier.jpg", alt: "테스트 이미지 6" }
-                        ]
-                    }
-                ]
-            };
-            window.updateRoomContent(testData);
-        },
-
-        // Test with 1 room only
-        test1Room: function() {
-            const testData = {
-                title: "Single Room Test",
-                description: "한 개 룸 테스트입니다.",
-                rooms: [
-                    {
-                        id: "single-room",
-                        number: "01",
-                        name: "싱글 룸",
-                        description: "하나뿐인 특별한 룸입니다.",
-                        images: [
-                            { src: "images/suite.jpg", alt: "싱글 룸 이미지" }
-                        ]
-                    }
-                ]
-            };
-            window.updateRoomContent(testData);
-        },
-
-        // Reset to default
-        resetToDefault: function() {
-            window.updateRoomContent(window.fallbackRoomData);
+    // 스크롤 이벤트 리스너
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (!ticking) {
+            requestAnimationFrame(() => {
+                updateScrollState();
+                ticking = false;
+            });
+            ticking = true;
         }
-    };
+    });
+}
 
-    // Gallery testing helpers
-    window.testGalleryData = {
-        // Test with 2 images only
-        test2Images: function() {
-            const testData = {
-                title: "2개 이미지 테스트",
-                description: "2개 이미지로 테스트 중입니다.",
-                images: [
-                    {
-                        id: "test-1",
-                        url: "images/deluxe.jpg",
-                        description: "첫 번째 테스트 이미지",
-                        title: "TEST IMAGE 1",
-                        sortOrder: 0,
-                        isSelected: true
-                    },
-                    {
-                        id: "test-2",
-                        url: "images/premier.jpg",
-                        description: "두 번째 테스트 이미지",
-                        title: "TEST IMAGE 2",
-                        sortOrder: 1,
-                        isSelected: true
-                    }
-                ]
-            };
-            window.updateGalleryContent(testData);
-        },
+// 모바일 스크롤 애니메이션 초기화 함수
+function initMobileAnimations() {
+    const animateElements = document.querySelectorAll('.animate-element');
 
-        // Test with 6 images
-        test6Images: function() {
-            const testData = {
-                title: "6개 이미지 테스트",
-                description: "6개 이미지로 테스트 중입니다.",
-                images: [
-                    {
-                        id: "test-1", url: "images/deluxe.jpg", description: "첫 번째",
-                        title: "TEST 1", sortOrder: 0, isSelected: true
-                    },
-                    {
-                        id: "test-2", url: "images/premier.jpg", description: "두 번째",
-                        title: "TEST 2", sortOrder: 1, isSelected: true
-                    },
-                    {
-                        id: "test-3", url: "images/suite.jpg", description: "세 번째",
-                        title: "TEST 3", sortOrder: 2, isSelected: true
-                    },
-                    {
-                        id: "test-4", url: "images/penthouse.jpg", description: "네 번째",
-                        title: "TEST 4", sortOrder: 3, isSelected: true
-                    },
-                    {
-                        id: "test-5", url: "images/ppool.jpg", description: "다섯 번째",
-                        title: "TEST 5", sortOrder: 4, isSelected: true
-                    },
-                    {
-                        id: "test-6", url: "images/spa.jpg", description: "여섯 번째",
-                        title: "TEST 6", sortOrder: 5, isSelected: true
-                    }
-                ]
-            };
-            window.updateGalleryContent(testData);
-        },
+    if (!animateElements.length) return;
 
-        // Reset to default gallery
-        resetToDefault: function() {
-            window.updateGalleryContent(window.fallbackGalleryData);
-        }
-    };
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                // 약간의 지연을 두고 애니메이션 실행
+                setTimeout(() => {
+                    entry.target.classList.add('animate');
+                }, entry.target.dataset.delay || 0);
+            }
+        });
+    }, {
+        threshold: 0.2,
+        rootMargin: '0px 0px -50px 0px'
+    });
 
+    animateElements.forEach((element, index) => {
+        // 순차적 애니메이션을 위한 지연 시간 설정
+        element.dataset.delay = index * 100;
+        observer.observe(element);
+    });
+}
 
-    // Initialize everything
-    // Check if device is mobile or tablet
-    function isMobileOrTablet() {
-        return window.innerWidth <= 1024;
+// 모바일 일반 스크롤 활성화 함수
+function enableMobileScroll() {
+    // body와 html 스크롤 활성화
+    document.documentElement.style.overflow = 'auto';
+    document.documentElement.style.height = 'auto';
+    document.body.style.overflow = 'auto';
+    document.body.style.height = 'auto';
+
+    // fullpage 컨테이너 스타일 초기화
+    const fullpage = document.getElementById('fullpage');
+    if (fullpage) {
+        fullpage.style.height = 'auto';
+        fullpage.style.overflow = 'visible';
     }
 
-    function init() {
-        // initHeroSlider는 index-mapper.js에서 슬라이드 생성 후 호출됨
-        // generateGalleryContent는 index-mapper.js에서 처리됨
-        // generateSignatureContent는 index-mapper.js에서 처리됨
-        // initRoomImageSlider와 initRoomTabs는 index-mapper.js에서 room 생성 후 호출됨
-        initScrollAnimations();
-        initEssenceBorderAnimation();
-        // initRoomPreviewAnimation는 index-mapper.js에서 room 생성 후 호출됨
-        initExperienceAccordion();
-        initSignatureBorderAnimation();
-        // initSignatureSlider는 index-mapper.js에서 슬라이드 생성 후 호출됨
+    // 모든 섹션 높이 자동으로
+    const sections = document.querySelectorAll('.section, .fp-section');
+    sections.forEach(section => {
+        section.style.height = 'auto';
+        section.style.minHeight = (section.classList.contains('hero-section') || section.classList.contains('closing-section')) ? '50vh' : '100vh';
+        section.classList.remove('fp-section');
+    });
 
-        // Only enable section navigation and fullpage scroll on desktop
-        if (!isMobileOrTablet()) {
-            initSectionNavigation();
-            initFullpageScroll();
-        }
+    // Navigation dots 숨기기
+    const fpNav = document.querySelector('.fp-nav');
+    if (fpNav) {
+        fpNav.style.display = 'none';
+    }
+}
+
+// 데스크톱 레이아웃 복원 (모바일 폭 → 데스크톱 폭으로 되돌아올 때)
+function restoreDesktopScroll() {
+    document.documentElement.style.removeProperty('overflow');
+    document.documentElement.style.removeProperty('height');
+    document.body.style.removeProperty('overflow');
+    document.body.style.removeProperty('height');
+
+    const fullpage = document.getElementById('fullpage');
+    if (fullpage) {
+        fullpage.style.removeProperty('height');
+        fullpage.style.removeProperty('overflow');
     }
 
-    // Start when DOM is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+    // 섹션 인라인 높이 제거 + fp-section 클래스 복구
+    document.querySelectorAll('.section').forEach(section => {
+        section.style.removeProperty('height');
+        section.style.removeProperty('min-height');
+        section.classList.add('fp-section');
+    });
+
+    const fpNav = document.querySelector('.fp-nav');
+    if (fpNav) {
+        fpNav.style.removeProperty('display');
+    }
+}
+
+// 전역 초기화 함수 (mapper에서 호출 가능)
+let heroSliderInstance = null;
+let gallerySliderInstance = null;
+
+window.initHeroSlider = function() {
+    if (heroSliderInstance) {
+        heroSliderInstance.stop();
+    }
+    heroSliderInstance = new HeroSlider();
+    heroSliderInstance.init();
+};
+
+window.initGallerySlider = function() {
+    if (gallerySliderInstance) {
+        gallerySliderInstance.stop();
+    }
+    gallerySliderInstance = new GallerySlider();
+    gallerySliderInstance.init();
+};
+
+// DOM 로드 시 실행
+document.addEventListener('DOMContentLoaded', () => {
+    // Hero Slider 초기화 (mapper 전에 실행될 수 있으므로 슬라이드 없으면 스킵)
+    // mapper의 reinitializeSliders()에서 다시 호출됨
+    window.initHeroSlider();
+
+    // Gallery Slider 초기화 (모든 디바이스에서)
+    window.initGallerySlider();
+
+    // 모바일이 아닐 때만 Fullpage Scroll 초기화
+    let fullpageScroll = null;
+    if (window.innerWidth > 768) {
+        fullpageScroll = new FullpageScroll();
+
+        // 페이지 로드 완료 후 현재 섹션 애니메이션 체크 (더 빠르게)
+        setTimeout(() => {
+            fullpageScroll.checkAndTriggerCurrentSectionAnimation();
+        }, 300);
+    }
+
+    // 스크롤 감지 초기화
+    initScrollDetection();
+
+    // 폭이 모바일/데스크톱 경계를 넘나들 때 레이아웃 전환
+    // (기기 회전, 창 크기 변경, 개발자도구 디바이스 모드 — 새로고침 없이 전환됨)
+    let isMobileLayout = window.innerWidth <= 768;
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            const nowMobile = window.innerWidth <= 768;
+            if (nowMobile === isMobileLayout) return;
+            isMobileLayout = nowMobile;
+
+            if (nowMobile) {
+                // 풀페이지 스크롤 해제 → 일반 스크롤
+                enableMobileScroll();
+            } else {
+                // 일반 스크롤 → 풀페이지 스크롤 복원
+                restoreDesktopScroll();
+                if (fullpageScroll) {
+                    fullpageScroll.refresh();
+                } else {
+                    fullpageScroll = new FullpageScroll();
+                }
+            }
+        }, 150);
+    });
+
+    // 모바일에서 일반 스크롤 활성화
+    if (window.innerWidth <= 768) {
+        enableMobileScroll();
+        initMobileAnimations();
     } else {
-        init();
+        // 데스크톱에서 완전한 로드 후 애니메이션 활성화 (필요시에만)
+        window.addEventListener('load', () => {
+            if (fullpageScroll) {
+                // 현재 스크롤 위치가 히어로 섹션이 아닌 경우에만 실행
+                if (window.scrollY > window.innerHeight * 0.5) {
+                    setTimeout(() => {
+                        fullpageScroll.checkAndTriggerCurrentSectionAnimation();
+                    }, 100);
+                }
+            }
+        });
     }
 
-})();
+    // 페이지 로드 시 텍스트 즉시 표시 설정
+    setTimeout(() => {
+        const scrollPosition = window.scrollY + window.innerHeight / 2;
+        const sections = document.querySelectorAll('.fp-section');
+
+        sections.forEach((section, index) => {
+            const sectionTop = section.offsetTop;
+            const sectionBottom = sectionTop + section.offsetHeight;
+
+            // 현재 보이는 섹션인지 확인
+            const isCurrentSection = scrollPosition >= sectionTop && scrollPosition <= sectionBottom;
+
+            // 히어로 섹션이 아닌 경우 처리
+            if (!section.classList.contains('hero-section')) {
+                const elements = section.querySelectorAll('.animate-element');
+
+                if (isCurrentSection) {
+                    // 현재 보이는 섹션은 텍스트를 즉시 표시
+                    elements.forEach(el => {
+                        el.style.opacity = '1';
+                        el.style.transform = 'translateY(0)';
+                        el.classList.add('animate');
+                    });
+                } else {
+                    // 다른 섹션들은 애니메이션 대기 상태로
+                    elements.forEach(el => {
+                        el.classList.remove('animate');
+                        el.style.removeProperty('opacity');
+                        el.style.removeProperty('transform');
+                    });
+                }
+            }
+        });
+    }, 100);
+
+    // Signature 썸네일 자동 및 클릭 이벤트
+    const signatureThumbs = document.querySelectorAll('.signature-thumb');
+    const signatureMainImage = document.getElementById('signature-main-image');
+    let signatureCurrentIndex = 0;
+    let signatureInterval = null;
+
+    function changeSignatureImage(index) {
+        // 모든 썸네일에서 active 클래스 제거
+        signatureThumbs.forEach(t => t.classList.remove('active'));
+        // 선택된 썸네일에 active 클래스 추가
+        signatureThumbs[index].classList.add('active');
+
+        // 메인 이미지 변경
+        const newImageSrc = signatureThumbs[index].getAttribute('data-image');
+        if (signatureMainImage && newImageSrc) {
+            signatureMainImage.style.opacity = '0';
+            setTimeout(() => {
+                signatureMainImage.src = newImageSrc;
+                signatureMainImage.style.opacity = '1';
+            }, 250);
+        }
+    }
+
+    // 자동 슬라이드 시작
+    function startSignatureAutoSlide() {
+        signatureInterval = setInterval(() => {
+            signatureCurrentIndex = (signatureCurrentIndex + 1) % signatureThumbs.length;
+            changeSignatureImage(signatureCurrentIndex);
+        }, 4000); // 4초마다 변경
+    }
+
+    // 자동 슬라이드 중지
+    function stopSignatureAutoSlide() {
+        if (signatureInterval) {
+            clearInterval(signatureInterval);
+            signatureInterval = null;
+        }
+    }
+
+    // 썸네일 클릭 이벤트
+    signatureThumbs.forEach((thumb, index) => {
+        thumb.addEventListener('click', function() {
+            stopSignatureAutoSlide(); // 자동 슬라이드 중지
+            signatureCurrentIndex = index;
+            changeSignatureImage(index);
+            // 3초 후 자동 슬라이드 재시작
+            setTimeout(startSignatureAutoSlide, 3000);
+        });
+    });
+
+    // 자동 슬라이드 시작
+    if (signatureThumbs.length > 0) {
+        startSignatureAutoSlide();
+    }
+});

@@ -19,174 +19,82 @@
   <meta name="twitter:image" content="https://bookingplay-media.s3.amazonaws.com/item_images/2026/12/11/BOH1cguSrQI6.jpg" />
 </head>
 <body>
-    <!-- Header Component -->
-    <!-- Header -->
-<header class="header" id="header">
-    <div class="header-content">
-        <div class="header-inner">
-            <!-- Logo Area -->
-            <div class="logo-container" onclick="navigateTo('home')">
-                <div class="logo-icon">
-                    <img data-logo src="" alt="로고" class="logo-image">
-                </div>
-                <!-- <span class="logo-text" data-logo-text></span> -->
+    <!-- Transparent Header -->
+    <header class="transparent-header">
+        <div class="header-container">
+            <!-- Left: Logo -->
+            <div class="header-logo" onclick="navigateTo('home')">
+                <img class="logo-img" data-logo src="" alt="" />
             </div>
 
-            <!-- Desktop Navigation -->
-            <nav class="desktop-nav">
-                <div class="nav-container">
-                    <div class="main-menu">
-                        <div class="menu-item-wrapper">
-                            <button class="menu-item" data-menu="about">About</button>
-                            <div class="submenu">
-                                <button class="submenu-item" onclick="navigateTo('main')">소개</button>
-                                <button class="submenu-item" onclick="navigateTo('directions')">오시는길</button>
-                            </div>
+            <!-- Center: Empty space -->
+            <div></div>
+
+            <!-- Right: Menu Button -->
+            <button class="menu-toggle" id="menu-toggle" aria-label="메뉴">
+                <span class="menu-text">MENU</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Menu Overlay -->
+    <div class="menu-overlay" id="menu-overlay">
+        <div class="menu-overlay-content">
+
+            <!-- Split Layout Container -->
+            <div class="menu-split-container">
+                <!-- Left: Menu Items in 2x2 Grid -->
+                <div class="menu-left-section">
+                    <div class="menu-grid-2x2">
+                        <!-- Prologue Section -->
+                        <div class="menu-item" data-menu-type="prologue">
+                            <h3 class="menu-item-title">프롤로그</h3>
+                            <ul class="menu-item-list">
+                                <li><a onclick="navigateTo('main')">프롤로그</a></li>
+                                <li><a onclick="navigateTo('directions')">오시는길</a></li>
+                                <li data-nearby-attractions-menu><a onclick="navigateTo('nearby-attractions')">주변 관광지</a></li>
+                                <li data-layout-map-menu><a onclick="navigateTo('layout-map')">숙소 배치도</a></li>
+                            </ul>
                         </div>
 
-                        <div class="menu-item-wrapper">
-                            <button class="menu-item" data-menu="space" data-room-link>Spaces</button>
-                            <div class="submenu">
-                                <!-- Room group links will be dynamically added here -->
-                            </div>
+                        <!-- Rooms Section -->
+                        <div class="menu-item" data-menu-type="rooms">
+                            <h3 class="menu-item-title">공간소개</h3>
+                            <ul class="menu-item-list" data-rooms-list>
+                                <li><a onclick="navigateTo('room')">객실명</a></li>
+                            </ul>
                         </div>
 
-                        <div class="menu-item-wrapper">
-                            <button class="menu-item" data-menu="specials" data-facility-link>Specials</button>
-                            <div class="submenu">
-                                <!-- Facility links will be dynamically added here -->
-                            </div>
+                        <!-- Facilities Section -->
+                        <div class="menu-item" data-menu-type="facilities">
+                            <h3 class="menu-item-title">시설소개</h3>
+                            <ul class="menu-item-list" data-facilities-list>
+                                <li><a onclick="navigateTo('facility')">시설명</a></li>
+                            </ul>
                         </div>
 
-                        <div class="menu-item-wrapper">
-                            <button class="menu-item" data-menu="reservation">Reservation</button>
-                            <div class="submenu">
-                                <button class="submenu-item" onclick="navigateTo('reservation-info')">예약안내</button>
-                            </div>
+                        <!-- Reservation Section -->
+                        <div class="menu-item" data-menu-type="reservation">
+                            <h3 class="menu-item-title">예약안내</h3>
+                            <ul class="menu-item-list">
+                                <li><a onclick="navigateTo('reservation')">예약안내</a></li>
+                            </ul>
                         </div>
-
                     </div>
                 </div>
 
-                <!-- Reservation Button -->
-                <button class="reservation-btn" data-booking-engine>
-                    <span class="btn-text">예약</span>
-                    <svg class="icon" viewBox="0 0 24 24">
-                        <line x1="7" y1="17" x2="17" y2="7"></line>
-                        <polyline points="7,7 17,7 17,17"></polyline>
-                    </svg>
-                </button>
-
-                <!-- YBS Button -->
-                <button class="ybs-btn" data-ybs-button>
-                    <span class="btn-text">YBS</span>
-                    <svg class="icon" viewBox="0 0 24 24">
-                        <line x1="7" y1="17" x2="17" y2="7"></line>
-                        <polyline points="7,7 17,7 17,17"></polyline>
-                    </svg>
-                </button>
-            </nav>
-
-            <!-- Mobile Toggle -->
-            <button class="mobile-toggle" onclick="toggleMobileMenu()">
-                <svg class="icon" id="menu-icon" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
-                <svg class="icon" id="close-icon" viewBox="0 0 24 24" style="display: none;">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
+                <!-- Right: Dynamic Image : property.images[0].exterior[] 매핑 -->
+                <div class="menu-right-section">
+                    <div class="menu-image-container">
+                        <img id="menu-dynamic-image" src="" alt="" data-menu-banner-img />
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-</header>
 
-<!-- Mobile Menu (header 밖에 위치) -->
-<div class="mobile-menu" id="mobile-menu">
-        <!-- Mobile Menu Close Button -->
-        <button class="mobile-menu-close" onclick="toggleMobileMenu()">
-            <svg class="icon" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-        </button>
-
-        <div class="mobile-menu-grid">
-            <!-- About Section -->
-            <div class="mobile-menu-section">
-                <div class="mobile-accordion-header active" onclick="toggleMobileAccordion(this)">
-                    <h3 class="mobile-menu-title">About</h3>
-                    <svg class="mobile-accordion-icon" viewBox="0 0 24 24">
-                        <path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </div>
-                <div class="mobile-sub-items mobile-accordion-content active">
-                    <button class="mobile-sub-item" onclick="navigateTo('main')">소개</button>
-                    <button class="mobile-sub-item" onclick="navigateTo('directions')">오시는길</button>
-                </div>
-            </div>
-
-            <!-- Spaces Section -->
-            <div class="mobile-menu-section">
-                <div class="mobile-accordion-header active" onclick="toggleMobileAccordion(this)">
-                    <h3 class="mobile-menu-title">Spaces</h3>
-                    <svg class="mobile-accordion-icon" viewBox="0 0 24 24">
-                        <path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </div>
-                <div class="mobile-sub-items mobile-accordion-content active" id="mobile-spaces-items">
-                    <!-- 동적으로 로드됨 -->
-                </div>
-            </div>
-
-            <!-- Specials Section -->
-            <div class="mobile-menu-section">
-                <div class="mobile-accordion-header active" onclick="toggleMobileAccordion(this)">
-                    <h3 class="mobile-menu-title">Specials</h3>
-                    <svg class="mobile-accordion-icon" viewBox="0 0 24 24">
-                        <path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </div>
-                <div class="mobile-sub-items mobile-accordion-content active" id="mobile-specials-items">
-                    <button class="mobile-sub-item" onclick="navigateTo('facility')">BBQ</button>
-                    <!-- 동적으로 로드됨 -->
-                </div>
-            </div>
-
-            <!-- Reservation Section -->
-            <div class="mobile-menu-section">
-                <div class="mobile-accordion-header active" onclick="toggleMobileAccordion(this)">
-                    <h3 class="mobile-menu-title">Reservation</h3>
-                    <svg class="mobile-accordion-icon" viewBox="0 0 24 24">
-                        <path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                </div>
-                <div class="mobile-sub-items mobile-accordion-content active">
-                    <button class="mobile-sub-item" onclick="navigateTo('reservation-info')">예약안내</button>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Mobile Buttons Container -->
-        <div class="mobile-buttons-container">
-            <!-- Mobile Reservation Button -->
-            <button class="mobile-reservation-btn" data-booking-engine>
-                <span>예약</span>
-                <svg class="icon" viewBox="0 0 24 24">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7,7 17,7 17,17"></polyline>
-                </svg>
-            </button>
-
-            <!-- Mobile YBS Button -->
-            <button class="mobile-ybs-btn" data-ybs-button>
-                <span class="btn-text">YBS</span>
-                <svg class="icon" viewBox="0 0 24 24">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7,7 17,7 17,17"></polyline>
-                </svg>
-            </button>
-        </div>
-    </div>
+    <!-- Menu Overlay Background -->
+    <div class="menu-overlay-bg" id="menu-overlay-bg"></div>
 
     <!-- Preview Handler for Admin Integration -->
     <script src="js/preview-handler.js"></script>
