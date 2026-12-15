@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.105.0",
-    "generatedAt": "2026-12-15T06:08:49.237326575Z",
+    "version": "1.106.0",
+    "generatedAt": "2026-12-15T06:12:41.668357118Z",
     "templateType": "fullpage_scroll",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -4086,7 +4086,7 @@
           "sections": [
             {
               "hero": {
-                "title": "",
+                "title": "Enjoy your relaxation at JISEDA",
                 "images": [
                   {
                     "id": "0a0781bb-3f07-4137-98aa-218c66010c9f",
@@ -4097,7 +4097,7 @@
                     "blockId": null
                   }
                 ],
-                "description": "Enjoy your relaxation at JISEDA"
+                "description": "속초 등대해변을 마주한 곳,\n끝없이 펼쳐진 푸른 바다를 바라보며\n잠시 일상의 속도를 늦춰봅니다.\n\n창 너머로 번지는 아침 햇살과 함께\n우리만의 풀과 스파에서 누리는 편안한 시간,\n하늘과 바다가 맞닿은 듯한 루프탑 수영장에서\n여행의 즐거움을 더해보세요.\n\n바닷바람이 머무는 테라스에서의 바베큐와\n잔잔한 파도 소리를 들으며 나누는 이야기로\n여행의 밤은 기분 좋게 깊어갑니다.\n\n아침부터 밤까지 바다가 함께하는 곳,\n속초 더블유 풀빌라입니다."
               },
               "about": [
                 {
