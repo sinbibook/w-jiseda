@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.102.0",
-    "generatedAt": "2026-12-15T06:05:06.913662057Z",
+    "version": "1.103.0",
+    "generatedAt": "2026-12-15T06:06:38.657999353Z",
     "templateType": "fullpage_scroll",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -3952,7 +3952,7 @@
                 "description": "Stairway to Heaven"
               },
               "gallery": {
-                "title": " ",
+                "title": " GALLERY",
                 "images": [
                   {
                     "id": "01a25e71-51ce-709c-a47f-139092c82ed8",
@@ -4004,7 +4004,8 @@
                   }
                 ],
                 "videos": [ ],
-                "mediaType": "image"
+                "mediaType": "image",
+                "description": " "
               },
               "signature": {
                 "title": "W&Jiseda special",
