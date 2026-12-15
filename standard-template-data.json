@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.103.0",
-    "generatedAt": "2026-12-15T06:06:38.657999353Z",
+    "version": "1.104.0",
+    "generatedAt": "2026-12-15T06:08:00.438629830Z",
     "templateType": "fullpage_scroll",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -3909,7 +3909,8 @@
                   }
                 ],
                 "videos": [ ],
-                "mediaType": "image"
+                "mediaType": "image",
+                "description": "창문너머 펼쳐지는 힐링의 공간"
               },
               "closing": {
                 "title": "",
