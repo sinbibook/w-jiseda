@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "version": "1.101.0",
-    "generatedAt": "2026-12-15T05:57:29.934844303Z",
+    "version": "1.102.0",
+    "generatedAt": "2026-12-15T06:05:06.913662057Z",
     "templateType": "fullpage_scroll",
     "propertyId": "bb8f51ba-654b-4897-abc2-ac814b81db7b",
     "homepageId": "8626255b-3dd4-4e4d-8767-f50e9db5fd87"
@@ -3924,7 +3924,8 @@
                   }
                 ],
                 "videos": [ ],
-                "mediaType": "image"
+                "mediaType": "image",
+                "description": " "
               },
               "essence": {
                 "title": "가족 지인들과 소중한 기억을 남길수 있는 곳",
